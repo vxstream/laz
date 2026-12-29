@@ -12,8 +12,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
@@ -61,7 +63,7 @@ private val STEPS = listOf(
                 if (hole != null) addRoundRect(hole)
             }
             drawPath(p, Color.Black.copy(alpha = .74f))
-            if (hole != null) drawRoundRect(c.primary.copy(alpha = .9f), topLeft = hole.topLeft, size = hole.size, cornerRadius = CornerRadius(30.dp.toPx()), style = Stroke(2.5.dp.toPx()))
+            if (hole != null) drawRoundRect(c.primary.copy(alpha = .9f), topLeft = Offset(hole.left, hole.top), size = Size(hole.width, hole.height), cornerRadius = CornerRadius(30.dp.toPx()), style = Stroke(2.5.dp.toPx()))
         }
         val card: @Composable () -> Unit = {
             Column(Modifier.padding(horizontal = 20.dp).clip(MaterialTheme.shapes.large).background(c.surfaceContainerHigh).padding(20.dp)) {
