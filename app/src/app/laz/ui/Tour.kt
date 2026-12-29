@@ -49,13 +49,11 @@ private val STEPS = listOf(
     val density = LocalDensity.current
     val appear by animateFloatAsState(1f, tween(260), label = "tour")
 
-    BoxWithConstraints(Modifier.fillMaxSize().zIndex(50f).pointerInput(Unit) {
-        awaitPointerEventScope {
-            while (true) { val e = awaitPointerEvent(); e.changes.forEach { it.consume() } }
-        }
-    }) {
+    BoxWithConstraints(Modifier.fillMaxSize().zIndex(50f)) {
         val hPx = with(density) { maxHeight.toPx() }
-        Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = appear; compositingStrategy = CompositingStrategy.Offscreen }) {
+        Canvas(Modifier.fillMaxSize().pointerInput(Unit) {
+            awaitPointerEventScope { while (true) { val e = awaitPointerEvent(); e.changes.forEach { it.consume() } } }
+        }.graphicsLayer { alpha = appear; compositingStrategy = CompositingStrategy.Offscreen }) {
             val hole = target?.takeIf { it.width > 0f && it.height > 0f }?.let { RoundRect(it.inflate(10.dp.toPx()), CornerRadius(30.dp.toPx())) }
             val p = Path().apply {
                 fillType = PathFillType.EvenOdd
