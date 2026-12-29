@@ -1,0 +1,55 @@
+name: Build APK
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.x'
+          cache: false
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Toolchain
+        run: tools/setup.sh
+
+      - name: Core
+        run: tools/build-core.sh
+
+      - name: Signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.LAZ_KEYSTORE_B64 }}
+          KEY_PASS_B64: ${{ secrets.LAZ_KEY_PASS_B64 }}
+        run: |
+          mkdir -p keys
+          printf '%s' "$KEYSTORE_B64" | base64 -d > keys/laz.jks
+          printf '%s' "$KEY_PASS_B64" | base64 -d > keys/pass
+
+      - name: APK
+        run: ./build.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Laz-apk
+          path: release/Laz-*.apk
+
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" release/Laz-*.apk --title "Laz ${GITHUB_REF_NAME#v}" --generate-notes
