@@ -60,24 +60,7 @@ val LocalHaptics = staticCompositionLocalOf { true }
 val LocalFlagStyle = staticCompositionLocalOf { "emoji" }
 private val GLOBE = "🌍"
 
-private val flagBmpCache = object : android.util.LruCache<String, ImageBitmap>(64) {}
-/** Флаг-эмодзи, отрисованный в картинку, чтобы ровно заполнить квадратную плитку. */
-fun flagBitmap(iso: String, px: Int): ImageBitmap? {
-    val key = "$iso:$px"
-    flagBmpCache.get(key)?.let { return it }
-    return runCatching {
-        val glyph = Countries.flag(iso); if (glyph.isEmpty()) return null
-        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { textSize = px * 1.15f; typeface = android.graphics.Typeface.DEFAULT }
-        val fm = paint.fontMetrics
-        val w = kotlin.math.ceil(paint.measureText(glyph)).toInt().coerceAtLeast(1)
-        val h = kotlin.math.ceil(fm.descent - fm.ascent).toInt().coerceAtLeast(1)
-        val b = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
-        android.graphics.Canvas(b).drawText(glyph, 0f, -fm.ascent, paint)
-        b.asImageBitmap().also { flagBmpCache.put(key, it) }
-    }.getOrNull()
-}
-
-/** Флаг страны: в фигуре с эмодзи или квадратной плиткой; если страна неизвестна — глобус. */
+/** Флаг страны: в фигуре с эмодзи или квадратной плиткой с настоящим флагом с CDN; если страна неизвестна — глобус. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable fun Flag(iso: String, size: Dp = 44.dp, on: Boolean = false, m: Modifier = Modifier, extras: List<String> = emptyList()) {
     if (LocalFlagStyle.current == "square") SquareFlag(iso, size, on, m, extras) else EmojiFlag(iso, size, on, m, extras)
@@ -100,14 +83,14 @@ fun flagBitmap(iso: String, px: Int): ImageBitmap? {
     val c = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(size * .3f)
     val density = androidx.compose.ui.platform.LocalDensity.current
-    val px = with(density) { (size * 2).roundToPx() }
-    val bmp = remember(iso, px) { if (iso.isEmpty()) null else flagBitmap(iso, px) }
+    val img = rememberFlagImage(iso)
     Box(m.size(size), Alignment.Center) {
         Box(Modifier.matchParentSize().clip(shape).background(if (on) c.primary else c.surfaceContainerHighest), Alignment.Center) {
             when {
                 iso.isEmpty() -> Text(GLOBE, fontSize = with(density) { (size * .56f).toSp() }, modifier = Modifier.clearAndSetSemantics { contentDescription = "Страна не определена" })
-                bmp != null -> Image(bmp, null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
-                else -> Text(Countries.flag(iso), fontSize = with(density) { (size * .46f).toSp() }, modifier = Modifier.clearAndSetSemantics { contentDescription = Countries.name(iso) })
+                // настоящий флаг вписывается в квадрат без растяжения: пропорции сохраняются, лишние края аккуратно обрезаются
+                img != null -> Image(img, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                else -> Text(Countries.flag(iso), fontSize = with(density) { (size * .4f).toSp() }, modifier = Modifier.clearAndSetSemantics { contentDescription = Countries.name(iso) })
             }
         }
         if (iso.isNotEmpty()) Box(Modifier.matchParentSize().clip(shape).border(1.dp, c.onSurface.copy(alpha = .16f), shape))
@@ -115,21 +98,23 @@ fun flagBitmap(iso: String, px: Int): ImageBitmap? {
     }
 }
 
-/** До четырёх эмодзи из названия сервера — по углам флага, с наклоном и на подложке. */
+/** До четырёх эмодзи из названия сервера — по углам флага, с наклоном; обводка по форме эмодзи контрастна фону. */
+@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
 @Composable private fun BoxScope.EmojiExtras(extras: List<String>, size: Dp) {
     if (extras.isEmpty()) return
-    val c = MaterialTheme.colorScheme
+    val outline = if (LocalDark.current) Color(0xFFF7F2EF) else Color(0xFF14100E)
     val density = androidx.compose.ui.platform.LocalDensity.current
+    val fs = with(density) { (size * .34f).toSp() }
+    val stroke = with(density) { (size * .045f).toPx() }.coerceAtLeast(2.2f)
     Box(Modifier.matchParentSize()) {
         extras.take(4).forEachIndexed { i, e ->
             val al = when (i) { 0 -> Alignment.BottomEnd; 1 -> Alignment.TopEnd; 2 -> Alignment.BottomStart; else -> Alignment.TopStart }
-            val dx = if (i == 1 || i == 3) size * .06f else -(size * .06f)
-            val dy = if (i == 0 || i == 2) -(size * .06f) else size * .06f
-            Box(
-                Modifier.align(al).offset(dx, dy).size(size * .44f).graphicsLayer { rotationZ = if (i % 2 == 0) 14f else -14f }
-                    .clip(CircleShape).background(c.surface).border(1.5.dp, c.outline, CircleShape),
-                Alignment.Center,
-            ) { Text(e, fontSize = with(density) { (size * .25f).toSp() }) }
+            val dx = if (i == 1 || i == 3) size * .04f else -(size * .04f)
+            val dy = if (i == 0 || i == 2) -(size * .04f) else size * .04f
+            Box(Modifier.align(al).offset(dx, dy).graphicsLayer { rotationZ = if (i % 2 == 0) 14f else -14f }, Alignment.Center) {
+                Text(e, fontSize = fs, style = TextStyle(color = outline, drawStyle = androidx.compose.ui.graphics.drawscope.Stroke(width = stroke, cap = StrokeCap.Round, join = StrokeJoin.Round)))
+                Text(e, fontSize = fs)
+            }
         }
     }
 }

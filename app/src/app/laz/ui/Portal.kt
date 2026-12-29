@@ -126,8 +126,9 @@ private val LUCKY by lazy { with(MaterialShapes) { listOf(Cookie12Sided, Sunny, 
                 "on" -> Ic(Ico.Check, tint = c.onTertiaryContainer, size = 56.dp)
                 else -> {
                     val square = LocalFlagStyle.current == "square"
-                    val bmp = remember(k, square) { if (square) flagBitmap(k, 320) else null }
-                    if (square && bmp != null) Image(bmp, null, Modifier.size(104.dp).clip(RoundedCornerShape(26.dp)), contentScale = ContentScale.FillBounds)
+                    val img = rememberFlagImage(if (square) k else "")
+                    if (square && img != null) Image(img, null, Modifier.size(104.dp).clip(RoundedCornerShape(26.dp)), contentScale = ContentScale.Crop)
+                    else if (square) Spacer(Modifier.size(104.dp))
                     else Text(Countries.flag(k), fontSize = 54.sp, textAlign = TextAlign.Center)
                 }
             }
