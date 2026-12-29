@@ -16,6 +16,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
@@ -40,8 +42,9 @@ import kotlin.math.log10
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth > 640.dp
         val portalSize = min(if (wide) maxWidth * .42f else maxWidth * .74f, maxHeight * .42f).coerceIn(190.dp, 340.dp)
+        val tour = LocalTour.current
         val hero = @Composable { hm: Modifier ->
-            Column(hm, horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(hm.onGloballyPositioned { c -> tour?.map?.set("portal", c.boundsInRoot()) }, horizontalAlignment = Alignment.CenterHorizontally) {
                 HeroPortal(st, s, exit.iso.ifEmpty { cur?.let { iso(it, pings[it.id], s.flagSource) }.orEmpty() }, Modifier.size(portalSize)) {
                     tap(if (Engine.active) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn); act.toggle()
                 }

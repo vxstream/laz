@@ -1,0 +1,23 @@
+<resources>
+  <color name="ic_bg_peach">#FF3D0E00</color>
+  <color name="ic_bg_cherry">#FF22010E</color>
+  <color name="ic_bg_melon">#FF2C0107</color>
+  <color name="ic_bg_grass">#FF0E1F01</color>
+  <color name="ic_bg_lime">#FF202400</color>
+  <color name="ic_bg_mint">#FF02221A</color>
+  <color name="ic_bg_moss">#FF121707</color>
+  <color name="ic_bg_sea">#FF001A20</color>
+  <color name="ic_bg_ice">#FF041E36</color>
+  <color name="ic_bg_sky">#FF001133</color>
+  <color name="ic_bg_bilberry">#FF05062A</color>
+  <color name="ic_bg_lilac">#FF17052F</color>
+  <color name="ic_bg_lavender">#FF0E0833</color>
+  <color name="ic_bg_neon">#FF290020</color>
+  <color name="ic_bg_aurora">#FF00251B</color>
+  <color name="ic_bg_sunset">#FF291400</color>
+  <color name="ic_bg_honey">#FF241A00</color>
+  <color name="ic_bg_sand">#FF231A0C</color>
+  <color name="ic_bg_coffee">#FF160B06</color>
+  <color name="ic_bg_smoke">#FF10161C</color>
+  <color name="ic_bg_graphite">#FF0D0909</color>
+</resources>

@@ -19,6 +19,8 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -43,6 +45,10 @@ val LocalReveal = staticCompositionLocalOf<(Offset, () -> Unit) -> Unit> { { _, 
     val layer = rememberGraphicsLayer(); val scope = rememberCoroutineScope()
     var old by remember { mutableStateOf<ImageBitmap?>(null) }; var from by remember { mutableStateOf(Offset.Zero) }; val hole = remember { Animatable(0f) }
     val calm = d.settings.calm
+    val tour = remember { TourTargets() }
+    var tourStep by remember { mutableIntStateOf(if (d.settings.tourDone) -1 else 0) }
+    LaunchedEffect(d.settings.tourDone) { tourStep = if (d.settings.tourDone) -1 else 0 }
+    val upd by Updates.state.collectAsState()
     val reveal: (Offset, () -> Unit) -> Unit = remember(calm) { { at, f ->
         if (calm) f() else scope.launch {
             old = runCatching { layer.toImageBitmap() }.getOrNull(); from = at; hole.snapTo(0f); f()
@@ -51,7 +57,7 @@ val LocalReveal = staticCompositionLocalOf<(Offset, () -> Unit) -> Unit> { { _, 
         Unit
     } }
     val shape = remember { androidx.graphics.shapes.Morph(MaterialShapes.Cookie9Sided, MaterialShapes.Cookie9Sided).toPath(0f) }
-    LazTheme(d.settings) { CompositionLocalProvider(LocalReveal provides reveal, LocalHaptics provides d.settings.haptics, LocalFlagStyle provides d.settings.flagStyle, LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+    LazTheme(d.settings) { CompositionLocalProvider(LocalReveal provides reveal, LocalHaptics provides d.settings.haptics, LocalFlagStyle provides d.settings.flagStyle, LocalTour provides tour, LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
         Box(Modifier.fillMaxSize().drawWithContent {
             layer.record { this@drawWithContent.drawContent() }
             drawLayer(layer)
@@ -61,14 +67,20 @@ val LocalReveal = staticCompositionLocalOf<(Offset, () -> Unit) -> Unit> { { _, 
                 val p = Path().apply { addPath(shape); transform(Matrix().apply { translate(from.x, from.y); rotateZ(hole.value * 70f); scale(k, k); translate(-b.center.x, -b.center.y) }) }
                 clipPath(p, ClipOp.Difference) { drawImage(img) }
             }
-        }) { Shell(d, toggle, paste, scan, choose, startTab, startPage) }
+        }) {
+            Shell(d, toggle, paste, scan, choose, startTab, startPage, tour)
+            if (tourStep >= 0) TourOverlay(tourStep, tour.map,
+                onNext = { if (tourStep >= 2) { Repo.settings { it.copy(tourDone = true) }; tourStep = -1 } else tourStep++ },
+                onSkip = { Repo.settings { it.copy(tourDone = true) }; tourStep = -1 })
+        }
+        if (upd !is UpdateState.Idle) UpdateSheet(upd)
     } }
 }
 
 private class Tab(val title: String, val icon: ImageVector, val fill: ImageVector)
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable private fun Shell(d: AppData, toggle: () -> Unit, paste: () -> Unit, scan: () -> Unit, choose: (Server, Boolean) -> Unit, startTab: Int, startPage: Page?) {
+@Composable private fun Shell(d: AppData, toggle: () -> Unit, paste: () -> Unit, scan: () -> Unit, choose: (Server, Boolean) -> Unit, startTab: Int, startPage: Page?, tour: TourTargets) {
     val pings by Repo.pings.collectAsState(); val pager = rememberPagerState(startTab) { 3 }; val sc = rememberCoroutineScope(); val tap = rememberTap(); val c = MaterialTheme.colorScheme
     var page by remember { mutableStateOf(startPage) }; var manual by remember { mutableStateOf(false) }
     val snack = remember { SnackbarHostState() }
@@ -91,7 +103,7 @@ private class Tab(val title: String, val icon: ImageVector, val fill: ImageVecto
                     SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp)) { Snackbar(it, shape = RoundedCornerShape(20.dp), containerColor = c.inverseSurface, contentColor = c.inverseOnSurface) }
                 }
                 if (!rail) ShortNavigationBar(containerColor = c.surfaceContainer) { tabs.forEachIndexed { i, t -> val on = pager.targetPage == i
-                    ShortNavigationBarItem(on, { tap(HapticFeedbackType.ContextClick); go(i) }, { NavIcon(t, on) }, { Text(t.title) }) } }
+                    ShortNavigationBarItem(on, { tap(HapticFeedbackType.ContextClick); go(i) }, { NavIcon(t, on) }, { Text(t.title) }, modifier = Modifier.onGloballyPositioned { tour.map["tab$i"] = it.boundsInRoot() }) } }
             }
         }
     }

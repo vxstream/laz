@@ -18,7 +18,9 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.lifecycleScope
 import app.laz.data.Repo
 import app.laz.data.Server
+import app.laz.data.Updates
 import app.laz.ui.App
+import app.laz.ui.theme.IconTheme
 import app.laz.ui.theme.isDark
 import app.laz.vpn.Engine
 import app.laz.vpn.Phase
@@ -46,6 +48,7 @@ class MainActivity : ComponentActivity() {
                 val t = android.graphics.Color.TRANSPARENT; val st = if (dark) SystemBarStyle.dark(t) else SystemBarStyle.light(t, t)
                 enableEdgeToEdge(st, st); if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
             }
+            LaunchedEffect(d.settings.theme) { runCatching { IconTheme.apply(this@MainActivity, d.settings.theme) } }
             App(::toggle, ::paste, ::scan, ::choose)
         }
         if (b == null) {
@@ -54,6 +57,7 @@ class MainActivity : ComponentActivity() {
                 Repo.coreReady.await()
                 (if (Repo.data.value.settings.subOnOpen) Repo.data.value.groups.filter { it.url.isNotEmpty() } else Repo.due()).forEach { Repo.updateSub(it.id, quiet = true) }
             }
+            lifecycleScope.launch { Repo.coreReady.await(); runCatching { Updates.check() } }
         }
     }
 

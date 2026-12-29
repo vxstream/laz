@@ -155,9 +155,11 @@ object Repo {
             // панель отдала clash/html под наш User-Agent — просим в понятном формате
             if (got != null && got.second.servers.isEmpty()) for (ua in listOf("v2rayng", "happ")) { val n = load(userAgent(ua)); if (n != null && n.second.servers.isNotEmpty()) { got = n; break } }
             val res = got?.second
+            val reg = if (res != null) Registry.match(Registry.load(), g) else null
+            fun withReg(x: Group) = x.copy(brand = Sub.normalizeColor(reg?.color).orEmpty(), featured = reg != null, logo = x.logo.ifEmpty { reg?.logo.orEmpty() })
             if (res == null || res.servers.isEmpty()) {
                 val why = if (res == null) last else "в ответе нет серверов" + if (res.skipped > 0) " для Xray (${res.skipped} не поддерживается)" else ""
-                patchGroup(id) { (if (res != null) Sub.apply(it, res, it.url, it.updatedAt) else it).copy(error = why) }
+                patchGroup(id) { (if (res != null) withReg(Sub.apply(it, res, it.url, it.updatedAt)) else it).copy(error = why) }
                 if (!quiet) say("${g.title}: $why")
                 return false
             }
@@ -172,7 +174,7 @@ object Repo {
                     d.selected.isEmpty() -> fresh.first().id
                     else -> old[d.selected]?.let { o -> fresh.firstOrNull { it.name == o.name } ?: fresh.first() }?.id ?: merged.first().id
                 }
-                d.copy(servers = merged, selected = sel, groups = d.groups.map { if (it.id == id) Sub.apply(it, res, got!!.first.url, System.currentTimeMillis()) else it })
+                d.copy(servers = merged, selected = sel, groups = d.groups.map { if (it.id == id) withReg(Sub.apply(it, res, got!!.first.url, System.currentTimeMillis())) else it })
             }
             val ng = _data.value.group(id)
             if (first) say("${ng?.title}: ${res.servers.size} ${plural(res.servers.size, "сервер", "сервера", "серверов")}") else if (!quiet) say("${ng?.title}: обновлено")

@@ -331,5 +331,10 @@ private fun rng(v: String) = Regex("\\d{1,4}(-\\d{1,4})?").matches(v)
     }
     Text("Маленький проход в большой интернет.", Modifier.padding(horizontal = 4.dp), style = ty.titleMedium)
     Text("Внутри ядро Xray ${Core.version} со встроенной Hysteria 2. Лаз не собирает данные: серверы, подписки и настройки хранятся только на телефоне.", Modifier.padding(4.dp), style = ty.bodyMedium, color = c.onSurfaceVariant)
+    Spacer(Modifier.height(8.dp))
+    Rows(
+        Triple(Ico.Refresh, "Проверить обновления", { Repo.scope.launch { Updates.check(manual = true) } }),
+        Triple(Ico.AutoAwesome, "Пройти обучение заново", { Repo.settings { it.copy(tourDone = false) } }),
+    )
     Head("Открытый код"); Text("Xray-core: MPL 2.0\nJetpack Compose, Material 3, Material Symbols: Apache 2.0\nmaterial-color-utilities: Apache 2.0, MIT\nZXing: Apache 2.0\nRoboto Flex: OFL 1.1\nСписки v2fly и runetfreedom: MIT, GPL 3.0", Modifier.padding(4.dp), style = ty.bodyMedium, color = c.onSurfaceVariant)
 }

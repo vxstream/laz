@@ -116,7 +116,7 @@ fun flagBitmap(iso: String, px: Int): ImageBitmap? {
 }
 
 /** До четырёх эмодзи из названия сервера — по углам флага, с наклоном и на подложке. */
-@Composable private fun EmojiExtras(extras: List<String>, size: Dp) {
+@Composable private fun BoxScope.EmojiExtras(extras: List<String>, size: Dp) {
     if (extras.isEmpty()) return
     val c = MaterialTheme.colorScheme
     val density = androidx.compose.ui.platform.LocalDensity.current

@@ -108,6 +108,8 @@ const val LOCAL = "local"
     val flagStyle: String = "emoji",
     // country — по определённой стране выхода, remark — флаг из названия сервера
     val flagSource: String = "country",
+    // обучение на главном экране пройдено
+    val tourDone: Boolean = false,
 )
 
 val PING_URLS = listOf(

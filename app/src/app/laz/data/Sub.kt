@@ -10,7 +10,7 @@ object Sub {
     /** Все ключи, которые понимаем: Hiddify, Happ, Clash/v2board. HTTP-хедер важнее строки в теле. */
     private val KEYS = setOf(
         "profile-title", "profile-update-interval", "subscription-userinfo", "support-url", "profile-web-page-url",
-        "profile-logo", "profile-color", "profile-brand", "profile-featured", "profile-vip",
+        "profile-logo",
         "announce", "announce-url", "content-disposition", "moved-permanently-to", "new-url", "new-domain", "fallback-url",
         "routing", "routing-enable", "test-url", "check-url-via-proxy", "change-user-agent",
         "sub-info-text", "sub-info-color", "sub-info-button-text", "sub-info-button-link", "sub-expire", "sub-expire-button-link",
@@ -104,8 +104,6 @@ object Sub {
         fun ok(v: String?) = v.orEmpty().takeUnless { it == "0" }.orEmpty()
         val logo = listOf("profile-logo", "profile-logo-url").firstNotNullOfOrNull { k -> m[k]?.let(::text)?.trim()?.takeIf { it.startsWith("http://") || it.startsWith("https://") } }
             ?: g.logo
-        val brand = normalizeColor(m["profile-color"] ?: m["profile-brand"]) ?: g.brand
-        val featured = when ((m["profile-featured"] ?: m["profile-vip"]).orEmpty().lowercase()) { "1", "true", "yes", "on" -> true; "0", "false", "no", "off" -> false; else -> g.featured }
         return g.copy(
             name = title.ifEmpty { file.orEmpty() }.ifEmpty { g.name }.take(48),
             url = url,
@@ -113,7 +111,7 @@ object Sub {
             expire = (info["expire"] ?: 0).let { if (it > 100_000_000_000) it / 1000 else it },
             updateHours = m["profile-update-interval"]?.toDoubleOrNull()?.toInt()?.coerceIn(1, 720) ?: 0,
             support = ok(m["support-url"]), web = ok(m["profile-web-page-url"]),
-            logo = logo.take(500), brand = brand, featured = featured,
+            logo = logo.take(500),
             announce = text(m["announce"]).take(400), announceUrl = ok(m["announce-url"]),
             infoText = ok(text(m["sub-info-text"])), infoColor = ok(m["sub-info-color"]), infoButton = ok(text(m["sub-info-button-text"])), infoLink = ok(m["sub-info-button-link"]),
             renewLink = ok(m["sub-expire-button-link"]),

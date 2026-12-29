@@ -12,6 +12,7 @@ import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
 import android.net.IpPrefix
 import android.net.Network
+import android.net.NetworkCapabilities
 import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
@@ -148,7 +149,7 @@ class LazVpnService : VpnService() {
         while (true) {
             val d = Repo.data.value; val sv = d.current ?: return fail("Список серверов пуст")
             tried += sv.id
-            set(if (Engine.state.value.since > 0) Phase.Reconnecting else Phase.Connecting, Engine.state.value.note.takeIf { tried.size > 1 }.orEmpty(), server = sv.id)
+            set(if (Engine.state.value.since > 0) Phase.Reconnecting else Phase.Connecting, Engine.state.value.note, server = sv.id)
             var err = launchCore(sv, d)
             // сервер молчит 2 секунды — уже ищем замену, не дожидаясь приговора
             val scout = if (s.failover && err == null && Repo.best(sv.group, tried) == null) scope.launch { delay(2000); Repo.pingNow(d.servers.filter { it.group == sv.group && it.id !in tried }.map { it.id }, geo = false) } else null
@@ -293,7 +294,25 @@ class LazVpnService : VpnService() {
     private var hopJob: Job? = null
     private fun hop() {
         hopJob?.cancel()
-        hopJob = scope.launch { delay(600); if (Engine.state.value.phase == Phase.On) connect(keepTun = true); Repo.refreshHome(true) }
+        val name = net?.let(::netName) ?: "сеть"
+        hopJob = scope.launch {
+            delay(600)
+            if (Engine.state.value.phase == Phase.On) {
+                set(Phase.Reconnecting, "Сеть сменилась на $name — ищу рабочий сервер")
+                Repo.say("Сеть сменилась на $name — проверяю сервер")
+                connect(keepTun = true)
+            }
+            Repo.refreshHome(true)
+        }
+    }
+    private fun netName(n: Network): String {
+        val c = cm.getNetworkCapabilities(n) ?: return "сеть"
+        return when {
+            c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
+            c.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "мобильный интернет"
+            c.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "проводная сеть"
+            else -> "другая сеть"
+        }
     }
 
     private fun fail(why: String) {

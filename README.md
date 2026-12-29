@@ -31,12 +31,18 @@ tools/build-core.sh   # Go → liblaz.so через clang из NDK
 
 Форматы: список ссылок (обычный или base64), JSON-конфиги Xray. Протоколы: VLESS, VMess, Trojan, Shadowsocks, Hysteria 2, WireGuard, SOCKS.
 
-Хедеры (или строки `#ключ: значение` в теле): `profile-title`, `profile-logo`, `profile-color`, `profile-featured`, `subscription-userinfo`, `profile-update-interval`, `support-url`, `profile-web-page-url`, `announce`, `content-disposition`, `routing`, `routing-enable`, `new-url`, `new-domain`, `fallback-url`, `sub-info-*`, `sub-expire-button-link`, `per-app-proxy-mode`, `per-app-proxy-list`, `check-url-via-proxy`, `test-url`, `change-user-agent`, `fragmentation-*`.
+Хедеры (или строки `#ключ: значение` в теле): `profile-title`, `profile-logo`, `subscription-userinfo`, `profile-update-interval`, `support-url`, `profile-web-page-url`, `announce`, `content-disposition`, `routing`, `routing-enable`, `new-url`, `new-domain`, `fallback-url`, `sub-info-*`, `sub-expire-button-link`, `per-app-proxy-mode`, `per-app-proxy-list`, `check-url-via-proxy`, `test-url`, `change-user-agent`, `fragmentation-*`.
 
 - `profile-logo: https://…` — логотип подписки (только ссылка), показывается в шапке группы и в окне подписки.
-- `profile-color: #RRGGBB` (или `profile-brand`) — фирменный цвет для проверенных подписок.
-- `profile-featured: 1` — подписка от партнёра: шапка с градиентом и свечением, цветной акцент, значок «Проверенный провайдер» и логотип с вращающимся кольцом.
 - Описание сервера — в ссылке: `…#Имя?serverDescription=<base64>`, либо `meta.serverDescription` в JSON-конфиге; показывается в карточке и окне сервера.
 - Флаги: в настройках «Подписки» выбираются вид флага (эмодзи / квадратная плитка) и источник (страна выхода / флаг из названия сервера). Эмодзи из названия сервера помимо флага показываются по углам плитки флага (до 4).
+
+## Проверенные провайдеры
+
+Список партнёрских провайдеров лежит в [providers.json](providers.json) в этом репозитории — его правит только автор приложения, подделать из подписки нельзя. Запись: `domain`, `name`, `color` (`#RRGGBB`), `logo`. Если домен подписки (или её `profile-web-page-url` / `support-url`) совпадает с `domain` из реестра, подписка получает градиентную шапку со свечением, фирменный цвет, логотип с вращающимся кольцом и бейдж «Проверенный провайдер».
+
+## Обновления
+
+При запуске (и по кнопке в «О приложении») Лаз смотрит последний релиз на GitHub: если тег новее установленной версии, показывает необязательное окно с описанием изменений из релиза, скачивает APK и открывает системный установщик.
 
 Диплинки: `laz://import/<ссылка>`, `hiddify://import/…`, `hiddify://install-sub?url=…`, `happ://add/…`, `happ://routing/onadd/…`, а также сами `vless://`, `hysteria2://` и другие. Ссылки `happ://crypt…` открывает только Happ.
