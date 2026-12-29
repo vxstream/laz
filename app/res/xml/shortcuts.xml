@@ -1,0 +1,5 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+  <shortcut android:shortcutId="toggle" android:enabled="true" android:icon="@drawable/ic_fg" android:shortcutShortLabel="@string/app_toggle">
+    <intent android:action="app.laz.TOGGLE" android:targetPackage="app.laz" android:targetClass="app.laz.MainActivity"/>
+  </shortcut>
+</shortcuts>

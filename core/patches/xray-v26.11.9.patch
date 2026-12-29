@@ -1,0 +1,243 @@
+diff --git a/app/proxyman/outbound/handler.go b/app/proxyman/outbound/handler.go
+index 4c3b16a1..7e31befe 100644
+--- a/app/proxyman/outbound/handler.go
++++ b/app/proxyman/outbound/handler.go
+@@ -331,6 +331,7 @@ func (h *Handler) Start() error {
+ func (h *Handler) Close() error {
+ 	common.Close(h.mux)
+ 	common.Close(h.proxy)
++	internet.ReleaseStream(h.streamSettings)
+ 	return nil
+ }
+ 
+diff --git a/infra/conf/transport_security.go b/infra/conf/transport_security.go
+index 00e5387a..7896768c 100644
+--- a/infra/conf/transport_security.go
++++ b/infra/conf/transport_security.go
+@@ -359,8 +359,9 @@ func (c *TLSConfig) Build() (proto.Message, error) {
+ 	config.RejectUnknownSni = c.RejectUnknownSNI
+ 	config.MasterKeyLog = c.MasterKeyLog
+ 
+-	if c.AllowInsecure {
+-		return nil, errors.PrintRemovedFeatureError(`"allowInsecure"`, `"pinnedPeerCertSha256"(pcs) and "verifyPeerCertByName"(vcn)`)
++	if c.AllowInsecure && c.PinnedPeerCertSha256 == "" && c.VerifyPeerCertByName == "" {
++		// laz: honour insecure=1 from subscription links (self-signed hysteria2 etc.), the UI shows a warning
++		c.VerifyPeerCertByName = tls.InsecureName
+ 	}
+ 	if c.PinnedPeerCertSha256 != "" {
+ 		for v := range strings.SplitSeq(c.PinnedPeerCertSha256, ",") {
+diff --git a/infra/conf/xray.go b/infra/conf/xray.go
+index 2c94ce55..0772e612 100644
+--- a/infra/conf/xray.go
++++ b/infra/conf/xray.go
+@@ -235,6 +235,9 @@ type OutboundDetourConfig struct {
+ 	TargetStrategy string           `json:"targetStrategy"`
+ }
+ 
++// AllowPlaintextOutbound disables the plaintext VLESS/Trojan ban.
++var AllowPlaintextOutbound = false
++
+ func requiresTransportSecurity(address *Address) bool {
+ 	if address == nil || address.Address == nil {
+ 		return true
+@@ -248,6 +251,9 @@ func requiresTransportSecurity(address *Address) bool {
+ }
+ 
+ func validateOutboundTransportSecurity(rawConfig interface{}, senderSettings *proxyman.SenderConfig) error {
++	if AllowPlaintextOutbound { // laz: the UI marks such servers instead of refusing them
++		return nil
++	}
+ 	if senderSettings.StreamSettings != nil && senderSettings.StreamSettings.GetSecurityType() != "" {
+ 		return nil
+ 	}
+diff --git a/transport/internet/grpc/dial.go b/transport/internet/grpc/dial.go
+index bb65041a..2b9ae76e 100644
+--- a/transport/internet/grpc/dial.go
++++ b/transport/internet/grpc/dial.go
+@@ -74,6 +74,19 @@ func dialgRPC(ctx context.Context, dest net.Destination, streamSettings *interne
+ 	return encoding.NewHunkConn(grpcService, nil, nil), nil
+ }
+ 
++func releaseGrpc(s *internet.MemoryStreamConfig) {
++	globalDialerAccess.Lock()
++	defer globalDialerAccess.Unlock()
++	for k, c := range globalDialerMap {
++		if k.MemoryStreamConfig == s {
++			c.Close()
++			delete(globalDialerMap, k)
++		}
++	}
++}
++
++func init() { internet.RegisterStreamReleaser(releaseGrpc) }
++
+ func getGrpcClient(ctx context.Context, dest net.Destination, streamSettings *internet.MemoryStreamConfig) (*grpc.ClientConn, error) {
+ 	globalDialerAccess.Lock()
+ 	defer globalDialerAccess.Unlock()
+diff --git a/transport/internet/release.go b/transport/internet/release.go
+new file mode 100644
+index 00000000..30d9b3f1
+--- /dev/null
++++ b/transport/internet/release.go
+@@ -0,0 +1,19 @@
++package internet
++
++// laz: gRPC and XHTTP keep client connections in process-wide maps keyed by the
++// stream config pointer, so they outlive the instance that opened them. The phone
++// starts a short-lived instance per latency probe, so they must be released.
++var streamReleasers []func(*MemoryStreamConfig)
++
++// RegisterStreamReleaser adds f to be called when an outbound using a stream config is closed.
++func RegisterStreamReleaser(f func(*MemoryStreamConfig)) { streamReleasers = append(streamReleasers, f) }
++
++// ReleaseStream closes connections cached for s.
++func ReleaseStream(s *MemoryStreamConfig) {
++	if s == nil {
++		return
++	}
++	for _, f := range streamReleasers {
++		f(s)
++	}
++}
+diff --git a/transport/internet/splithttp/client.go b/transport/internet/splithttp/client.go
+index a2b5f75e..400d98d5 100644
+--- a/transport/internet/splithttp/client.go
++++ b/transport/internet/splithttp/client.go
+@@ -35,6 +35,7 @@ type DefaultDialerClient struct {
+ 	client          *http.Client
+ 	closed          atomic.Bool
+ 	httpVersion     string
++	live            *liveConns
+ 	// pool of net.Conn, created using dialUploadConn
+ 	uploadRawPool  *sync.Pool
+ 	dialUploadConn func(ctxInner context.Context) (net.Conn, error)
+@@ -184,6 +185,7 @@ func (c *DefaultDialerClient) Close() error {
+ 	if h3Transport, ok := transport.(*http3.Transport); ok {
+ 		h3Transport.Close()
+ 	}
++	c.client.CloseIdleConnections()
+ 	return nil
+ }
+ 
+diff --git a/transport/internet/splithttp/dialer.go b/transport/internet/splithttp/dialer.go
+index b52f5a71..5779d06f 100644
+--- a/transport/internet/splithttp/dialer.go
++++ b/transport/internet/splithttp/dialer.go
+@@ -79,6 +79,60 @@ func getHTTPClient(ctx context.Context, dest net.Destination, streamSettings *in
+ 	return xmuxClient.XmuxConn.(DialerClient), xmuxClient
+ }
+ 
++// liveConns remembers the sockets of a client, so that they can be closed together with its instance:
++// CloseIdleConnections skips an HTTP/2 connection that still has a stream winding down.
++type liveConns struct {
++	sync.Mutex
++	conns  []net.Conn
++	closed bool
++}
++
++func (l *liveConns) add(c net.Conn) (net.Conn, error) {
++	l.Lock()
++	defer l.Unlock()
++	if l.closed {
++		c.Close()
++		return nil, errors.New("client is closed")
++	}
++	if len(l.conns) > 32 {
++		l.conns = append(l.conns[:0], l.conns[16:]...)
++	}
++	l.conns = append(l.conns, c)
++	return c, nil
++}
++
++func (l *liveConns) closeAll() {
++	l.Lock()
++	defer l.Unlock()
++	l.closed = true
++	for _, c := range l.conns {
++		c.Close()
++	}
++	l.conns = nil
++}
++
++func releaseXHTTP(s *internet.MemoryStreamConfig) {
++	globalDialerAccess.Lock()
++	defer globalDialerAccess.Unlock()
++	var down *internet.MemoryStreamConfig
++	if c, ok := s.ProtocolSettings.(*Config); ok && c.DownloadSettings != nil && s.DownloadSettings != nil {
++		down = s.DownloadSettings
++	}
++	for k, m := range globalDialerMap {
++		if k.MemoryStreamConfig == s || (down != nil && k.MemoryStreamConfig == down) {
++			for _, x := range m.xmuxClients {
++				common.Close(x.XmuxConn)
++				if d, ok := x.XmuxConn.(*DefaultDialerClient); ok && d.live != nil {
++					d.live.closeAll()
++				}
++			}
++			delete(globalDialerMap, k)
++		}
++	}
++}
++
++func init() { internet.RegisterStreamReleaser(releaseXHTTP) }
++
+ func decideHTTPVersion(tlsConfig *tls.Config, realityConfig *reality.Config) string {
+ 	if realityConfig != nil {
+ 		return "2"
+@@ -115,7 +169,7 @@ func createHTTPClient(dest net.Destination, streamSettings *internet.MemoryStrea
+ 
+ 	transportConfig := streamSettings.ProtocolSettings.(*Config)
+ 
+-	dialContext := func(ctxInner context.Context) (net.Conn, error) {
++	dialRaw := func(ctxInner context.Context) (net.Conn, error) {
+ 		var conn net.Conn
+ 		var err error
+ 		if streamSettings.FinalMask != nil {
+@@ -145,6 +199,15 @@ func createHTTPClient(dest net.Destination, streamSettings *internet.MemoryStrea
+ 		return conn, nil
+ 	}
+ 
++	live := &liveConns{}
++	dialContext := func(ctxInner context.Context) (net.Conn, error) {
++		conn, err := dialRaw(ctxInner)
++		if err != nil {
++			return nil, err
++		}
++		return live.add(conn)
++	}
++
+ 	var keepAlivePeriod time.Duration
+ 	if streamSettings.ProtocolSettings.(*Config).Xmux != nil {
+ 		keepAlivePeriod = time.Duration(streamSettings.ProtocolSettings.(*Config).Xmux.HKeepAlivePeriod) * time.Second
+@@ -274,6 +337,7 @@ func createHTTPClient(dest net.Destination, streamSettings *internet.MemoryStrea
+ 	}
+ 
+ 	client := &DefaultDialerClient{
++		live:            live,
+ 		transportConfig: transportConfig,
+ 		client: &http.Client{
+ 			Transport: transport,
+diff --git a/transport/internet/tls/config.go b/transport/internet/tls/config.go
+index 71bd6cec..c821260d 100644
+--- a/transport/internet/tls/config.go
++++ b/transport/internet/tls/config.go
+@@ -281,6 +281,9 @@ func (c *Config) parseServerName() string {
+ 	return c.ServerName
+ }
+ 
++// InsecureName in VerifyPeerCertByName skips verification.
++const InsecureName = "laz.insecure"
++
+ func (r *RandCarrier) verifyPeerCert(rawCerts [][]byte, verifiedChains [][]*x509.Certificate) (err error) {
+ 	// extract x509 certificates from rawCerts (verifiedChains will be nil if InsecureSkipVerify is true)
+ 	certs := make([]*x509.Certificate, len(rawCerts))
+@@ -311,6 +314,9 @@ func (r *RandCarrier) verifyPeerCert(rawCerts [][]byte, verifiedChains [][]*x509
+ 		}
+ 	}
+ 
++	if len(r.VerifyPeerCertByName) == 1 && r.VerifyPeerCertByName[0] == InsecureName {
++		return nil
++	}
+ 	if r.VerifyPeerCertByName != nil { // RAW's Dial() may make it empty but not nil
+ 		opts := x509.VerifyOptions{
+ 			Roots:         CAs,

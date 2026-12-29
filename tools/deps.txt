@@ -1,0 +1,35 @@
+androidx.compose.material3:material3:1.5.0
+androidx.compose.ui:ui:1.13.1
+androidx.compose.foundation:foundation:1.13.1
+androidx.compose.animation:animation:1.13.1
+androidx.activity:activity-compose:1.13.1
+androidx.graphics:graphics-shapes:1.1.0
+androidx.lifecycle:lifecycle-runtime-compose:2.11.1
+androidx.core:core-splashscreen:1.2.0
+org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0
+org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0
+com.materialkolor:material-color-utilities-android:6.1.0
+com.journeyapps:zxing-android-embedded:4.3.0
+com.google.zxing:core:3.5.4
+# не нужны в рантайме
+!androidx.compose.ui:ui-tooling
+!com.google.guava:listenablefuture
+!androidx.profileinstaller:profileinstaller
+# выравниваем семейства версий
+androidx.compose.foundation:foundation-layout:1.13.1
+androidx.compose.material:material-ripple:1.13.1
+androidx.lifecycle:lifecycle-viewmodel:2.11.1
+androidx.lifecycle:lifecycle-viewmodel-savedstate:2.11.1
+androidx.lifecycle:lifecycle-process:2.11.1
+androidx.core:core:1.19.0
+androidx.core:core-ktx:1.19.0
+# старые -ktx влиты в основные артефакты
+!androidx.activity:activity-ktx
+!androidx.lifecycle:lifecycle-runtime-ktx
+!androidx.lifecycle:lifecycle-runtime-ktx-android
+!androidx.lifecycle:lifecycle-viewmodel-ktx
+!androidx.lifecycle:lifecycle-common-java8
+!androidx.savedstate:savedstate-ktx
+!androidx.collection:collection-ktx
+!androidx.core:core-ktx
+!androidx.compose.runtime:runtime-annotation-jvm

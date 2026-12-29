@@ -1,0 +1,10 @@
+#!/bin/bash
+# Скриншоты экранов: ./run.sh [имя,имя]
+W=/var/tmp/w/apk; R=/var/tmp/w/rob; T=/var/tmp/tc; export PATH=$T/jdk/bin:$PATH; L=$T/kotlinc/lib; D=$(cd "$(dirname "$0")" && pwd)
+mkdir -p $R/cp $R/out $R/cfg/com/android/tools
+if [ ! -f $R/cp.ok ]; then for f in $(cat $T/robo/files.txt); do n=$(basename $f); g=${n%__*}; grep -q "/$g" $W/cp.txt $T/m2/files.txt && continue; case $f in *.aar) mkdir -p $R/cp/$g; unzip -oq $f classes.jar -d $R/cp/$g && echo $R/cp/$g/classes.jar;; *) echo $f;; esac; done > $R/robo.txt; touch $R/cp.ok; fi
+printf "android_merged_manifest=$W/AndroidManifest.xml\nandroid_resource_apk=$W/base.apk\nandroid_merged_assets=/home/user/laz/app/assets\nandroid_custom_package=app.laz\n" > $R/cfg/com/android/tools/test_config.properties
+CP=$W/cls:$W/rcls:$(paste -sd: $W/cp.txt):$(paste -sd: $R/robo.txt)
+
+if [ $D/Shots.kt -nt $R/k.ok ] || [ $D/E2E.kt -nt $R/k.ok ] || [ $W/cls -nt $R/k.ok ]; then rm -rf $R/kt; java -Xmx900m -cp "$L/kotlin-compiler.jar:$L/kotlin-stdlib.jar:$L/kotlin-script-runtime.jar:$L/kotlin-reflect.jar:$L/kotlinx-coroutines-core-jvm.jar:$L/annotations-13.0.jar" org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -kotlin-home $T/kotlinc -no-stdlib -no-reflect -jvm-target 17 -nowarn -Xplugin="$L/compose-compiler-plugin.jar" -cp $CP:$T/platform/android.jar -d $R/kt $D/*.kt 2>&1 | grep error && exit 1; touch $R/k.ok; fi
+SHOTS=$1 java -Xmx1100m -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Dstdout.encoding=UTF-8 -Djava.io.tmpdir=/var/tmp/gotmp -Drobolectric.pixelCopyRenderMode=hardware -Drobolectric.offline=true -Drobolectric.dependency.dir=$R/sdk -Drobolectric.logging=stderr --add-opens java.base/java.lang=ALL-UNNAMED --add-opens java.base/java.util=ALL-UNNAMED --add-opens java.base/java.io=ALL-UNNAMED --add-opens java.base/java.net=ALL-UNNAMED -cp $R/cfg:$R/kt:$CP:$T/platform/android.jar org.junit.runner.JUnitCore ${T_CLASS:-Shots} 2>&1 | grep -vE "ImeTracker|InsetsController|enableOnBack|LifecycleMonitor|WindowOnBack|OverlayConfig|^\s+at (org.junit|java.base|jdk\.|org.robolectric)" | head -${LINES_MAX:-40}
