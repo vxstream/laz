@@ -14,7 +14,33 @@ object Countries {
     }
 
     private val flagRe = Regex("[\\x{1F1E6}-\\x{1F1FF}]{2}")
-    fun stripFlag(s: String) = s.replace(flagRe, "").trim().trimStart('|', '-', '·', '—', ' ').ifEmpty { s.trim() }
+
+    private fun clusters(s: String): List<String> {
+        val bi = java.text.BreakIterator.getCharacterInstance().apply { setText(s) }
+        val out = ArrayList<String>(); var i = bi.first()
+        while (i != java.text.BreakIterator.DONE) { val j = bi.next(); if (j == java.text.BreakIterator.DONE) break; out += s.substring(i, j); i = j }
+        return out
+    }
+    private fun isFlagCluster(g: String): Boolean {
+        val cp = g.codePoints().toArray()
+        return cp.size == 2 && cp.all { it in 0x1F1E6..0x1F1FF }
+    }
+    private fun isEmojiCluster(g: String): Boolean {
+        if (isFlagCluster(g)) return false
+        val cp = g.codePoints().toArray()
+        if (cp.isEmpty() || cp.any { it == 0xE007F } || cp[0] == 0x1F3F4) return false
+        val f = cp[0]
+        return f in 0x1F000..0x1FAFF || f in 0x2600..0x27BF || f in 0x2300..0x23FF || f in 0x2B00..0x2BFF
+    }
+
+    /** Эмодзи из названия сервера помимо флага — до четырёх. */
+    fun emojis(s: String): List<String> = clusters(s).filter(::isEmojiCluster).distinct().take(4)
+
+    /** Название без флага и лишних эмодзи (их показывает плитка флага). */
+    fun stripFlag(s: String): String {
+        val clean = clusters(s).filter { !isFlagCluster(it) && !isEmojiCluster(it) }.joinToString("").replace(flagRe, "")
+        return clean.trim().trimStart('|', '-', '·', '—', ' ').trim().ifEmpty { s.trim() }
+    }
 
     /** страна по имени сервера: флаг → слово → двухбуквенный код */
     fun detect(name: String, host: String = ""): String {

@@ -2,7 +2,7 @@
 
 VPN для Android на Xray-core 26.11.9 со встроенной Hysteria 2. Интерфейс: Jetpack Compose, Material 3 Expressive.
 
-- Готового APK здесь нет, только исходники. Сборка кладёт его в `release/Laz-1.0.apk` (Android 8.0 и новее, arm64 и armv7).
+- Готового APK здесь нет, только исходники. Сборка кладёт его в `release/Laz-1.1.apk` (Android 8.0 и новее, arm64 и armv7).
 - `keys/`: ключ подписи и пароль. **Сохраните их и никому не отдавайте**: без этого ключа обновление не встанет поверх установленной версии.
 
 ## Сборка без Gradle
@@ -31,6 +31,12 @@ tools/build-core.sh   # Go → liblaz.so через clang из NDK
 
 Форматы: список ссылок (обычный или base64), JSON-конфиги Xray. Протоколы: VLESS, VMess, Trojan, Shadowsocks, Hysteria 2, WireGuard, SOCKS.
 
-Хедеры (или строки `#ключ: значение` в теле): `profile-title`, `subscription-userinfo`, `profile-update-interval`, `support-url`, `profile-web-page-url`, `announce`, `content-disposition`, `routing`, `routing-enable`, `new-url`, `new-domain`, `fallback-url`, `sub-info-*`, `sub-expire-button-link`, `per-app-proxy-mode`, `per-app-proxy-list`, `check-url-via-proxy`, `test-url`, `change-user-agent`, `fragmentation-*`.
+Хедеры (или строки `#ключ: значение` в теле): `profile-title`, `profile-logo`, `profile-color`, `profile-featured`, `subscription-userinfo`, `profile-update-interval`, `support-url`, `profile-web-page-url`, `announce`, `content-disposition`, `routing`, `routing-enable`, `new-url`, `new-domain`, `fallback-url`, `sub-info-*`, `sub-expire-button-link`, `per-app-proxy-mode`, `per-app-proxy-list`, `check-url-via-proxy`, `test-url`, `change-user-agent`, `fragmentation-*`.
+
+- `profile-logo: https://…` — логотип подписки (только ссылка), показывается в шапке группы и в окне подписки.
+- `profile-color: #RRGGBB` (или `profile-brand`) — фирменный цвет для проверенных подписок.
+- `profile-featured: 1` — подписка от партнёра: шапка с градиентом и свечением, цветной акцент, значок «Проверенный провайдер» и логотип с вращающимся кольцом.
+- Описание сервера — в ссылке: `…#Имя?serverDescription=<base64>`, либо `meta.serverDescription` в JSON-конфиге; показывается в карточке и окне сервера.
+- Флаги: в настройках «Подписки» выбираются вид флага (эмодзи / квадратная плитка) и источник (страна выхода / флаг из названия сервера). Эмодзи из названия сервера помимо флага показываются по углам плитки флага (до 4).
 
 Диплинки: `laz://import/<ссылка>`, `hiddify://import/…`, `hiddify://install-sub?url=…`, `happ://add/…`, `happ://routing/onadd/…`, а также сами `vless://`, `hysteria2://` и другие. Ссылки `happ://crypt…` открывает только Happ.

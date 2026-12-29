@@ -295,6 +295,12 @@ private fun rng(v: String) = Regex("\\d{1,4}(-\\d{1,4})?").matches(v)
     Pack({ Sw(it, "Обновлять самостоятельно", "Если провайдер прислал свой срок, действует он", s.subAuto) { v -> Repo.settings { x -> x.copy(subAuto = v) } } }, { Sw(it, "Обновлять при запуске", "", s.subOnOpen) { v -> Repo.settings { x -> x.copy(subOnOpen = v) } } })
     AnimatedVisibility(s.subAuto) { Column { Spacer(Modifier.height(8.dp)); Sld("Раз в", s.subHours.toFloat(), 1f..48f, 0, { "${it.toInt()} ч" }) { v -> Repo.settings { it.copy(subHours = v.toInt()) } } } }
     Hint("Если сайт подписки заблокирован, Лаз скачает её через работающий сервер.")
+    Head("Флаги серверов")
+    Seg(listOf("emoji" to "Эмодзи", "square" to "Квадратный"), s.flagStyle) { v -> Repo.settings { it.copy(flagStyle = v) } }
+    Hint("Эмодзи — как раньше. Квадратный — ровный плоский флаг, сжатый в квадратную плитку без потери деталей.")
+    Spacer(Modifier.height(10.dp))
+    Seg(listOf("country" to "По стране", "remark" to "Из названия"), s.flagSource) { v -> Repo.settings { it.copy(flagSource = v) } }
+    Hint("«По стране» — флаг страны, где вы выходите в интернет (если её удалось узнать). «Из названия» — флаг, который провайдер поставил в имени сервера; если его нет, показывается глобус.")
     Head("Кем представляться")
     Pack(*listOf("laz" to "Лаз", "happ" to "Happ", "hiddify" to "Hiddify", "v2rayng" to "v2rayNG").map { (k, t) -> @Composable { sh: ListItemShapes -> Pick(sh, t, Repo.userAgent(k), s.ua == k) { Repo.settings { it.copy(ua = k) } } } }.toTypedArray())
     Hint("Некоторые панели выдают список серверов только знакомым приложениям. Если серверов нет, Лаз сам попробует другие варианты.")

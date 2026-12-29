@@ -2,7 +2,9 @@ package app.laz.ui
 
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -18,6 +20,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -53,16 +56,81 @@ val LocalHaptics = staticCompositionLocalOf { true }
 @Composable fun Blob(icon: ImageVector, shape: RoundedPolygon, bg: Color, fg: Color, size: Dp = 44.dp, m: Modifier = Modifier) =
     Box(m.size(size).clip(shape.toShape()).background(bg), Alignment.Center) { Ic(icon, tint = fg, size = size * .5f) }
 
-/** Флаг страны в фигуре; если страна неизвестна — глобус. Форма закреплена за страной. */
+/** Вид флага: emoji — как сейчас, square — ровная квадратная плитка. */
+val LocalFlagStyle = staticCompositionLocalOf { "emoji" }
+private val GLOBE = "🌍"
+
+private val flagBmpCache = object : android.util.LruCache<String, ImageBitmap>(64) {}
+/** Флаг-эмодзи, отрисованный в картинку, чтобы ровно заполнить квадратную плитку. */
+fun flagBitmap(iso: String, px: Int): ImageBitmap? {
+    val key = "$iso:$px"
+    flagBmpCache.get(key)?.let { return it }
+    return runCatching {
+        val glyph = Countries.flag(iso); if (glyph.isEmpty()) return null
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { textSize = px * 1.15f; typeface = android.graphics.Typeface.DEFAULT }
+        val fm = paint.fontMetrics
+        val w = kotlin.math.ceil(paint.measureText(glyph)).toInt().coerceAtLeast(1)
+        val h = kotlin.math.ceil(fm.descent - fm.ascent).toInt().coerceAtLeast(1)
+        val b = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(b).drawText(glyph, 0f, -fm.ascent, paint)
+        b.asImageBitmap().also { flagBmpCache.put(key, it) }
+    }.getOrNull()
+}
+
+/** Флаг страны: в фигуре с эмодзи или квадратной плиткой; если страна неизвестна — глобус. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable fun Flag(iso: String, size: Dp = 44.dp, on: Boolean = false, m: Modifier = Modifier) {
+@Composable fun Flag(iso: String, size: Dp = 44.dp, on: Boolean = false, m: Modifier = Modifier, extras: List<String> = emptyList()) {
+    if (LocalFlagStyle.current == "square") SquareFlag(iso, size, on, m, extras) else EmojiFlag(iso, size, on, m, extras)
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable private fun EmojiFlag(iso: String, size: Dp, on: Boolean, m: Modifier, extras: List<String>) {
     val shape = remember(iso) { if (iso.isEmpty()) MaterialShapes.Circle else FLAG_SHAPES[(iso[0].code * 7 + iso[1].code) % FLAG_SHAPES.size] }
     val turn by animateFloatAsState(if (on) 90f else 0f, MaterialTheme.motionScheme.slowSpatialSpec(), label = "flag")
     val bg = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest
     Box(m.size(size), Alignment.Center) {
         Box(Modifier.matchParentSize().rotate(turn).clip(shape.toShape()).background(bg))
-        if (iso.isEmpty()) Ic(Ico.Public, tint = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant, size = size * .5f)
+        if (iso.isEmpty()) Text(GLOBE, fontSize = with(androidx.compose.ui.platform.LocalDensity.current) { (size * .5f).toSp() }, modifier = Modifier.clearAndSetSemantics { contentDescription = "Страна не определена" })
         else Text(Countries.flag(iso), fontSize = with(androidx.compose.ui.platform.LocalDensity.current) { (size * .46f).toSp() }, modifier = Modifier.clearAndSetSemantics { contentDescription = Countries.name(iso) })
+        EmojiExtras(extras, size)
+    }
+}
+
+@Composable private fun SquareFlag(iso: String, size: Dp, on: Boolean, m: Modifier, extras: List<String>) {
+    val c = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(size * .3f)
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val px = with(density) { (size * 2).roundToPx() }
+    val bmp = remember(iso, px) { if (iso.isEmpty()) null else flagBitmap(iso, px) }
+    Box(m.size(size), Alignment.Center) {
+        Box(Modifier.matchParentSize().clip(shape).background(if (on) c.primary else c.surfaceContainerHighest), Alignment.Center) {
+            when {
+                iso.isEmpty() -> Text(GLOBE, fontSize = with(density) { (size * .56f).toSp() }, modifier = Modifier.clearAndSetSemantics { contentDescription = "Страна не определена" })
+                bmp != null -> Image(bmp, null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
+                else -> Text(Countries.flag(iso), fontSize = with(density) { (size * .46f).toSp() }, modifier = Modifier.clearAndSetSemantics { contentDescription = Countries.name(iso) })
+            }
+        }
+        if (iso.isNotEmpty()) Box(Modifier.matchParentSize().clip(shape).border(1.dp, c.onSurface.copy(alpha = .16f), shape))
+        EmojiExtras(extras, size)
+    }
+}
+
+/** До четырёх эмодзи из названия сервера — по углам флага, с наклоном и на подложке. */
+@Composable private fun EmojiExtras(extras: List<String>, size: Dp) {
+    if (extras.isEmpty()) return
+    val c = MaterialTheme.colorScheme
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    Box(Modifier.matchParentSize()) {
+        extras.take(4).forEachIndexed { i, e ->
+            val al = when (i) { 0 -> Alignment.BottomEnd; 1 -> Alignment.TopEnd; 2 -> Alignment.BottomStart; else -> Alignment.TopStart }
+            val dx = if (i == 1 || i == 3) size * .06f else -(size * .06f)
+            val dy = if (i == 0 || i == 2) -(size * .06f) else size * .06f
+            Box(
+                Modifier.align(al).offset(dx, dy).size(size * .44f).graphicsLayer { rotationZ = if (i % 2 == 0) 14f else -14f }
+                    .clip(CircleShape).background(c.surface).border(1.5.dp, c.outline, CircleShape),
+                Alignment.Center,
+            ) { Text(e, fontSize = with(density) { (size * .25f).toSp() }) }
+        }
     }
 }
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -139,4 +207,5 @@ fun Server.kind(): String = when (proto) {
         when (security) { "reality" -> " · Reality"; "tls" -> " · TLS"; "enc" -> " · шифрование VLESS"; else -> "" }
 }
 val Server.open get() = proto in listOf("vless", "trojan", "socks", "http") && security in listOf("none", "")
-fun iso(s: Server, p: Ping?) = p?.loc?.takeIf { it.length == 2 } ?: s.country
+/** Флаг сервера: по определённой стране выхода (country) или из названия/ремарки (remark). */
+fun iso(s: Server, p: Ping?, source: String = "country") = if (source == "remark") s.country else p?.loc?.takeIf { it.length == 2 } ?: s.country

@@ -304,7 +304,7 @@ object Repo {
 
     fun plural(n: Int, a: String, b: String, c: String): String { val x = n % 100; return if (x in 11..14) c else when (x % 10) { 1 -> a; 2, 3, 4 -> b; else -> c } }
 
-    const val VERSION = "1.0"
+    const val VERSION = "1.1"
     const val GEOSITE = "https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geosite.dat"
     const val GEOIP = "https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geoip.dat"
 }

@@ -42,7 +42,7 @@ import kotlin.math.log10
         val portalSize = min(if (wide) maxWidth * .42f else maxWidth * .74f, maxHeight * .42f).coerceIn(190.dp, 340.dp)
         val hero = @Composable { hm: Modifier ->
             Column(hm, horizontalAlignment = Alignment.CenterHorizontally) {
-                HeroPortal(st, s, exit.iso.ifEmpty { cur?.let { iso(it, pings[it.id]) }.orEmpty() }, Modifier.size(portalSize)) {
+                HeroPortal(st, s, exit.iso.ifEmpty { cur?.let { iso(it, pings[it.id], s.flagSource) }.orEmpty() }, Modifier.size(portalSize)) {
                     tap(if (Engine.active) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn); act.toggle()
                 }
                 Spacer(Modifier.height(10.dp))
@@ -52,7 +52,7 @@ import kotlin.math.log10
         val cards = @Composable { cm: Modifier ->
             Column(cm, Arrangement.spacedBy(10.dp)) {
                 if (cur == null) Empty(act) else {
-                    ServerCard(cur, pings[cur.id] ?: Ping(), s.pingFull, d.servers.size, { pick = true }) { Repo.ping(listOf(cur.id)) }
+                    ServerCard(cur, pings[cur.id] ?: Ping(), s.pingFull, d.servers.size, s.flagSource, { pick = true }) { Repo.ping(listOf(cur.id)) }
                     AnimatedVisibility(on || st.phase == Phase.Reconnecting, enter = expandVertically(spring(.7f, 300f)) + fadeIn(), exit = shrinkVertically() + fadeOut()) { TrafficCard(exit) }
                     BypassCard(d, act)
                     if (g != null) GroupNotes(g)
@@ -129,16 +129,16 @@ import kotlin.math.log10
     }
 }
 
-@Composable private fun ServerCard(sv: Server, p: Ping, full: Boolean, count: Int, onClick: () -> Unit, onPing: () -> Unit) {
+@Composable private fun ServerCard(sv: Server, p: Ping, full: Boolean, count: Int, source: String, onClick: () -> Unit, onPing: () -> Unit) {
     val c = MaterialTheme.colorScheme
     AnimatedContent(sv.id, transitionSpec = { (slideInVertically(spring(.65f, 300f)) { it / 3 } + fadeIn()) togetherWith (slideOutVertically { -it / 3 } + fadeOut(tween(120))) }, label = "srv") { id ->
         if (id != sv.id) return@AnimatedContent Spacer(Modifier.height(76.dp))
         Surface(onClick, Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge, color = c.surfaceContainer) {
             Row(Modifier.padding(start = 16.dp, end = 14.dp, top = 14.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Flag(iso(sv, p), 48.dp); Spacer(Modifier.width(14.dp))
+                Flag(iso(sv, p, source), 48.dp, extras = Countries.emojis(sv.name)); Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     Text(Countries.stripFlag(sv.name), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(if (count > 1) sv.desc.ifEmpty { sv.kind() } else sv.kind(), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(sv.desc.ifEmpty { sv.kind() }, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Spacer(Modifier.width(8.dp)); PingBadge(p, full, onPing)
                 if (count > 1) { Spacer(Modifier.width(6.dp)); Ic(Ico.ExpandMore, "Сменить сервер", tint = c.onSurfaceVariant) }
@@ -233,7 +233,7 @@ private val FAMOUS = listOf("com.vkontakte.android", "com.avito.android", "ru.oz
         val best = Repo.best(g)
         if (best != null && best.id != d.current?.id) FilledTonalButton({ act.choose(best); close() }, ButtonDefaults.shapes(), Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(52.dp)) { Ic(Ico.Bolt, size = 20.dp); Spacer(Modifier.width(8.dp)); Text("Самый быстрый: ${Countries.stripFlag(best.name)}", maxLines = 1, overflow = TextOverflow.Ellipsis) }
         androidx.compose.foundation.lazy.LazyColumn(Modifier.padding(horizontal = 16.dp), contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
-            items(list.size, { list[it].id }) { i -> ServerRow(list[i], pings[list[i].id] ?: Ping(), list[i].id == d.current?.id, i, list.size, d.settings.pingFull, Modifier.animateItem(), { act.choose(list[i]); close() }, {}) }
+            items(list.size, { list[it].id }) { i -> ServerRow(list[i], pings[list[i].id] ?: Ping(), list[i].id == d.current?.id, i, list.size, d.settings.pingFull, Modifier.animateItem(), { act.choose(list[i]); close() }, {}, d.settings.flagSource) }
         }
     }
 }

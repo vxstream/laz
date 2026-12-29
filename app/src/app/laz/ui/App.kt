@@ -51,7 +51,7 @@ val LocalReveal = staticCompositionLocalOf<(Offset, () -> Unit) -> Unit> { { _, 
         Unit
     } }
     val shape = remember { androidx.graphics.shapes.Morph(MaterialShapes.Cookie9Sided, MaterialShapes.Cookie9Sided).toPath(0f) }
-    LazTheme(d.settings) { CompositionLocalProvider(LocalReveal provides reveal, LocalHaptics provides d.settings.haptics, LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+    LazTheme(d.settings) { CompositionLocalProvider(LocalReveal provides reveal, LocalHaptics provides d.settings.haptics, LocalFlagStyle provides d.settings.flagStyle, LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
         Box(Modifier.fillMaxSize().drawWithContent {
             layer.record { this@drawWithContent.drawContent() }
             drawLayer(layer)

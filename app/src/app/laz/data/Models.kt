@@ -36,6 +36,7 @@ const val LOCAL = "local"
     val expire: Long = 0,
     val updateHours: Int = 0,
     val support: String = "", val web: String = "",
+    val logo: String = "", val brand: String = "", val featured: Boolean = false,
     val announce: String = "", val announceUrl: String = "",
     val infoText: String = "", val infoColor: String = "", val infoButton: String = "", val infoLink: String = "",
     val renewLink: String = "",
@@ -103,6 +104,10 @@ const val LOCAL = "local"
     val pingOnOpen: Boolean = true, val geo: Boolean = true, val sort: Int = 0,
     // подписки
     val subAuto: Boolean = true, val subHours: Int = 12, val subOnOpen: Boolean = false, val ua: String = "laz", val hwid: Boolean = true,
+    // флаги: emoji — как эмодзи в фигуре, square — ровная квадратная плитка
+    val flagStyle: String = "emoji",
+    // country — по определённой стране выхода, remark — флаг из названия сервера
+    val flagSource: String = "country",
 )
 
 val PING_URLS = listOf(

@@ -7,7 +7,9 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
@@ -27,6 +29,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.laz.data.*
+import app.laz.ui.theme.LocalCalm
 import app.laz.vpn.Engine
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
@@ -54,10 +57,10 @@ private val SORTS = listOf("Как в подписке", "Сначала быс�
     val testing = remember(d.servers, pings) { d.servers.filter { pings[it.id]?.state == Ping.TEST }.map { it.group }.toSet() }
     val frozen = remember { HashMap<String, List<String>>() }
     fun rows(g: Group): List<Server> {
-        val all = d.servers.filter { it.group == g.id && (q.isBlank() || it.name.contains(q, true) || Countries.name(iso(it, pings[it.id])).contains(q, true) || it.kind().contains(q, true) || it.desc.contains(q, true)) }
+        val all = d.servers.filter { it.group == g.id && (q.isBlank() || it.name.contains(q, true) || Countries.name(iso(it, pings[it.id], s.flagSource)).contains(q, true) || it.kind().contains(q, true) || it.desc.contains(q, true)) }
         if (s.sort == 1 && g.id in testing) frozen[g.id]?.let { o -> val ix = o.withIndex().associate { it.value to it.index }; return all.sortedBy { ix[it.id] ?: 9999 } }
         fun rank(x: Server) = pings[x.id].let { p -> when (p?.state) { Ping.OK -> if (s.pingFull) p.full else p.rtt; Ping.DEAD -> 1_000_000; else -> 500_000 } }
-        val r = when (s.sort) { 1 -> all.sortedBy(::rank); 2 -> all.sortedWith(compareBy({ Countries.name(iso(it, pings[it.id])).ifEmpty { "яя" } }, ::rank)); 3 -> all.sortedBy { Countries.stripFlag(it.name).lowercase() }; else -> all }.sortedByDescending { it.starred }
+        val r = when (s.sort) { 1 -> all.sortedBy(::rank); 2 -> all.sortedWith(compareBy({ Countries.name(iso(it, pings[it.id], s.flagSource)).ifEmpty { "яя" } }, ::rank)); 3 -> all.sortedBy { Countries.stripFlag(it.name).lowercase() }; else -> all }.sortedByDescending { it.starred }
         frozen[g.id] = r.map { it.id }; return r
     }
 
@@ -86,7 +89,7 @@ private val SORTS = listOf("Как в подписке", "Сначала быс�
                 item("h" + g.id) { GroupHead(g, d.servers.filter { it.group == g.id }, pings, g.id in busy, g.id in testing, Modifier.animateItem(), { gsheet = g.id }) }
                 if (!g.collapsed || q.isNotBlank()) items(mine.size, { mine[it].id }) { i ->
                     val sv = mine[i]
-                    ServerRow(sv, pings[sv.id] ?: Ping(), sv.id == d.current?.id, i, mine.size, s.pingFull, Modifier.animateItem(), { tap(HapticFeedbackType.ContextClick); act.choose(sv) }, { tap(HapticFeedbackType.LongPress); sheet = sv.id })
+                    ServerRow(sv, pings[sv.id] ?: Ping(), sv.id == d.current?.id, i, mine.size, s.pingFull, Modifier.animateItem(), { tap(HapticFeedbackType.ContextClick); act.choose(sv) }, { tap(HapticFeedbackType.LongPress); sheet = sv.id }, s.flagSource)
                 }
                 item("f" + g.id) { Spacer(Modifier.height(18.dp)) }
             }
@@ -105,19 +108,19 @@ private val SORTS = listOf("Как в подписке", "Сначала быс�
             FloatingActionButtonMenuItem({ fab = false; act.manual() }, { Text("Вручную") }, { Ic(Ico.Edit) })
         }
     }
-    sheet?.let { id -> d.servers.firstOrNull { it.id == id }?.let { ServerSheet(it, pings[id] ?: Ping(), it.id == d.current?.id, { sheet = null }, act) } }
+    sheet?.let { id -> d.servers.firstOrNull { it.id == id }?.let { ServerSheet(it, pings[id] ?: Ping(), it.id == d.current?.id, s.flagSource, { sheet = null }, act) } }
     gsheet?.let { id -> d.group(id)?.let { GroupSheet(it, d.servers.filter { x -> x.group == id }, pings, { gsheet = null }) } }
 }
 
 val CircleShapeBig = RoundedCornerShape(28.dp)
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable fun ServerRow(sv: Server, p: Ping, sel: Boolean, i: Int, n: Int, full: Boolean, m: Modifier, onClick: () -> Unit, onLong: () -> Unit) {
+@Composable fun ServerRow(sv: Server, p: Ping, sel: Boolean, i: Int, n: Int, full: Boolean, m: Modifier, onClick: () -> Unit, onLong: () -> Unit, source: String = "country") {
     val c = MaterialTheme.colorScheme
     SegmentedListItem(
         selected = sel, onClick = onClick, shapes = ListItemDefaults.segmentedShapes(i, n), modifier = m.fillMaxWidth(), onLongClick = onLong, onLongClickLabel = "Действия",
         colors = ListItemDefaults.segmentedColors(containerColor = c.surfaceContainer, selectedContainerColor = c.secondaryContainer),
-        leadingContent = { Flag(iso(sv, p), 42.dp, sel) },
+        leadingContent = { Flag(iso(sv, p, source), 42.dp, sel, extras = Countries.emojis(sv.name)) },
         supportingContent = {
             val err = p.state == Ping.DEAD && p.err.isNotEmpty()
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -137,21 +140,44 @@ val CircleShapeBig = RoundedCornerShape(28.dp)
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable private fun GroupHead(g: Group, all: List<Server>, pings: Map<String, Ping>, busy: Boolean, testing: Boolean, m: Modifier, more: () -> Unit) {
     val c = MaterialTheme.colorScheme; val ty = MaterialTheme.typography
+    val calm = LocalCalm.current
+    val accent = brandColor(g.brand) ?: c.primary
+    val featured = g.featured
+    val pulse by rememberInfiniteTransition(label = "brand").animateFloat(initialValue = .55f, targetValue = 1f, animationSpec = infiniteRepeatable(tween(1500, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "pulse")
+    val glow = if (calm) .9f else pulse
     val ok = all.count { pings[it.id]?.state == Ping.OK }; val seen = all.count { pings[it.id]?.state.let { x -> x == Ping.OK || x == Ping.DEAD } }
-    Column(m.fillMaxWidth().padding(bottom = 6.dp)) {
+    val frame = if (featured) Modifier.fillMaxWidth().padding(vertical = 2.dp).clip(MaterialTheme.shapes.extraLarge)
+        .background(Brush.linearGradient(listOf(accent.copy(alpha = .22f), c.surfaceContainer, accent.copy(alpha = .1f))))
+        .border(1.5.dp, Brush.linearGradient(listOf(accent.copy(alpha = .35f + glow * .5f), accent.copy(alpha = .12f), accent.copy(alpha = .35f + glow * .5f))), MaterialTheme.shapes.extraLarge)
+        .padding(horizontal = 8.dp)
+    else Modifier.fillMaxWidth()
+    Column(m.then(frame).padding(bottom = 6.dp)) {
         Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable { Repo.patchGroup(g.id) { it.copy(collapsed = !it.collapsed) } }.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             val rot by animateFloatAsState(if (g.collapsed) -90f else 0f, spring(.5f, 300f), label = "rot")
             Ic(Ico.ExpandMore, if (g.collapsed) "Развернуть" else "Свернуть", Modifier.rotate(rot), tint = c.onSurfaceVariant); Spacer(Modifier.width(8.dp))
-            Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
-                Text(g.title, style = ty.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                AnimatedContent(if (testing) "Проверено $seen из ${all.size}" else if (seen > 0) "Работают $ok из ${all.size}" else "${all.size} ${Repo.plural(all.size, "сервер", "сервера", "серверов")}", transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "cnt") { Text(it, style = ty.bodyMedium, color = c.onSurfaceVariant) }
+            if (g.logo.isNotEmpty()) {
+                Box(Modifier.size(44.dp), Alignment.Center) {
+                    if (featured) Box(Modifier.matchParentSize().clip(CircleShape).background(Brush.sweepGradient(listOf(accent, c.tertiary, accent))).graphicsLayer { rotationZ = glow * 180f })
+                    RemoteImage(g.logo, Modifier.size(if (featured) 36.dp else 40.dp))
+                }
+                Spacer(Modifier.width(10.dp))
             }
-            if (g.url.isNotEmpty()) IconButton({ Repo.updateSub(g.id) }, enabled = !busy, shapes = IconButtonDefaults.shapes()) { if (busy) LoadingIndicator(Modifier.size(32.dp)) else Ic(Ico.Refresh, "Обновить подписку") }
+            Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(g.title, Modifier.weight(1f, false), style = ty.titleLarge, color = if (featured) accent else c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (featured) { Spacer(Modifier.width(6.dp)); Ic(Ico.StarFill, "Проверенный провайдер", tint = accent, size = 18.dp) }
+                }
+                AnimatedContent(if (testing) "Проверено $seen из ${all.size}" else if (seen > 0) "Работают $ok из ${all.size}" else "${all.size} ${Repo.plural(all.size, "сервер", "сервера", "серверов")}", transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "cnt") { Text(it, style = ty.bodyMedium, color = c.onSurfaceVariant) }
+                if (featured) Row(Modifier.padding(top = 4.dp).clip(CircleShape).background(accent.copy(alpha = .16f)).padding(horizontal = 8.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Ic(Ico.Check, tint = accent, size = 13.dp); Spacer(Modifier.width(4.dp)); Text("Проверенный провайдер", style = ty.labelSmall, color = accent)
+                }
+            }
+            if (g.url.isNotEmpty()) IconButton({ Repo.updateSub(g.id) }, enabled = !busy, shapes = IconButtonDefaults.shapes()) { if (busy) LoadingIndicator(Modifier.size(32.dp)) else Ic(Ico.Refresh, "Обновить подписку", tint = if (featured) accent else LocalContentColor.current) }
             if (all.isNotEmpty()) PingAll(testing) { if (it) Repo.stopPing() else Repo.pingGroup(g.id) }
             IconButton(more, shapes = IconButtonDefaults.shapes()) { Ic(Ico.MoreVert, "Ещё") }
         }
         if (g.total > 0 || g.expire > 0 || g.used > 0) Column(Modifier.padding(start = 36.dp, end = 12.dp, top = 2.dp, bottom = 8.dp)) {
-            if (g.total > 0) { val f by animateFloatAsState((g.used.toFloat() / g.total).coerceIn(0f, 1f), spring(.8f, 60f), label = "tr"); LinearWavyProgressIndicator({ f }, Modifier.fillMaxWidth().padding(vertical = 6.dp), color = if (f > .9f) c.error else c.primary, trackColor = c.surfaceContainerHighest) }
+            if (g.total > 0) { val f by animateFloatAsState((g.used.toFloat() / g.total).coerceIn(0f, 1f), spring(.8f, 60f), label = "tr"); LinearWavyProgressIndicator({ f }, Modifier.fillMaxWidth().padding(vertical = 6.dp), color = if (f > .9f) c.error else accent, trackColor = c.surfaceContainerHighest) }
             Text(listOfNotNull(
                 if (g.total > 0) "${bytes(g.used)} из ${bytes(g.total)}" else if (g.used > 0) "${bytes(g.used)}, без ограничений" else null,
                 if (g.expire > 0) expireText(g.expire) else null,
@@ -177,14 +203,15 @@ fun expireText(sec: Long): String { val left = sec * 1000 - System.currentTimeMi
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable private fun ServerSheet(sv: Server, p: Ping, current: Boolean, close: () -> Unit, act: Actions) {
+@Composable private fun ServerSheet(sv: Server, p: Ping, current: Boolean, source: String, close: () -> Unit, act: Actions) {
     val c = MaterialTheme.colorScheme; val ty = MaterialTheme.typography; val ctx = LocalContext.current; val sp by Repo.speeding.collectAsState()
     var qr by remember { mutableStateOf(false) }; var name by remember { mutableStateOf<String?>(null) }
     Sheet(close) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Flag(iso(sv, p), 64.dp, current); Spacer(Modifier.width(16.dp))
+            Flag(iso(sv, p, source), 64.dp, current, extras = Countries.emojis(sv.name)); Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) { Text(Countries.stripFlag(sv.name), style = ty.headlineSmall); Text(sv.kind() + if (sv.host.isNotEmpty()) " · ${sv.host}" else "", style = ty.bodyMedium, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
+        if (sv.desc.isNotEmpty()) Text(sv.desc, Modifier.padding(top = 10.dp, start = 4.dp), style = ty.bodyLarge, color = c.onSurfaceVariant)
         Spacer(Modifier.height(16.dp))
         if (sv.open) Note("Соединение не шифруется: провайдер и сеть видят, что вы открываете", c.errorContainer, c.onErrorContainer, Ico.Warning, Modifier.padding(bottom = 8.dp))
         else if (sv.insecure) Note("Сертификат сервера не проверяется, так задано в ссылке", c.errorContainer, c.onErrorContainer, Ico.Warning, Modifier.padding(bottom = 8.dp))
@@ -238,6 +265,19 @@ fun expireText(sec: Long): String { val left = sec * 1000 - System.currentTimeMi
     val dead = all.filter { pings[it.id]?.state == Ping.DEAD }
     fun open(u: String) { runCatching { uri.openUri(u) }.onFailure { Repo.say("Нечем открыть ссылку") } }
     Sheet(close) {
+        if (g.logo.isNotEmpty() || g.featured) {
+            Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (g.logo.isNotEmpty()) { RemoteImage(g.logo, Modifier.size(52.dp), ContentScale.Crop); Spacer(Modifier.width(12.dp)) }
+                Column(Modifier.weight(1f)) {
+                    Text(g.title, style = ty.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (g.featured) { val b = brandColor(g.brand) ?: c.primary
+                        Row(Modifier.padding(top = 4.dp).clip(CircleShape).background(b.copy(alpha = .16f)).padding(horizontal = 8.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Ic(Ico.StarFill, tint = b, size = 13.dp); Spacer(Modifier.width(4.dp)); Text("Проверенный провайдер", style = ty.labelSmall, color = b)
+                        }
+                    }
+                }
+            }
+        }
         OutlinedTextField(name, { name = it; Repo.patchGroup(g.id) { x -> x.copy(customName = it.trim()) } }, Modifier.fillMaxWidth(), singleLine = true, shape = CircleShapeBig, label = { Text("Название") })
         Spacer(Modifier.height(10.dp))
         if (!g.isLocal) {
