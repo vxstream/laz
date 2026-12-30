@@ -121,6 +121,16 @@ val LazType = Typography(
     labelLarge = st(T600, 620, 14, 20), labelMedium = st(T500, 520, 12, 16), labelSmall = st(T500, 520, 11, 15),
 )
 
+private fun Typography.scaled(factor: Float) = copy(
+    displayLarge = displayLarge.scaleText(factor), displayMedium = displayMedium.scaleText(factor), displaySmall = displaySmall.scaleText(factor),
+    headlineLarge = headlineLarge.scaleText(factor), headlineMedium = headlineMedium.scaleText(factor), headlineSmall = headlineSmall.scaleText(factor),
+    titleLarge = titleLarge.scaleText(factor), titleMedium = titleMedium.scaleText(factor), titleSmall = titleSmall.scaleText(factor),
+    bodyLarge = bodyLarge.scaleText(factor), bodyMedium = bodyMedium.scaleText(factor), bodySmall = bodySmall.scaleText(factor),
+    labelLarge = labelLarge.scaleText(factor), labelMedium = labelMedium.scaleText(factor), labelSmall = labelSmall.scaleText(factor),
+)
+
+private fun TextStyle.scaleText(factor: Float) = copy(fontSize = fontSize * factor, lineHeight = lineHeight * factor)
+
 val LocalCalm = staticCompositionLocalOf { false }
 val LocalDark = staticCompositionLocalOf { false }
 
@@ -139,7 +149,7 @@ val LocalDark = staticCompositionLocalOf { false }
 @Composable fun LazTheme(s: Settings, dark: Boolean = isDark(s), content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalCalm provides s.calm, LocalDark provides dark) {
         MaterialExpressiveTheme(
-            colorScheme = rememberScheme(s, dark), typography = LazType,
+            colorScheme = rememberScheme(s, dark), typography = remember(s.fontScale) { LazType.scaled(s.fontScale.coerceIn(.8f, 1.2f)) },
             motionScheme = if (s.calm) MotionScheme.standard() else MotionScheme.expressive(),
             shapes = Shapes(small = RoundedCornerShape(12.dp), medium = RoundedCornerShape(20.dp), large = RoundedCornerShape(28.dp), extraLarge = RoundedCornerShape(36.dp)),
             content = content,

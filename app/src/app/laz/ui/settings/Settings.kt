@@ -149,6 +149,8 @@ enum class Page(val title: String) { Look("Оформление"), Apps("При�
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { STYLES.forEach { (k, t) -> FilterChip(s.style == k, { tap(HapticFeedbackType.SegmentTick); Repo.settings { it.copy(style = k) } }, { Text(t) }, leadingIcon = if (s.style == k) { { Ic(Ico.Check, size = 18.dp) } } else null) } }
     Spacer(Modifier.height(8.dp))
     Sld("Контраст", s.contrast, 0f..1f, 3, { when { it < .1f -> "обычный"; it < .6f -> "выше"; else -> "высокий" } }) { v -> Repo.settings { it.copy(contrast = v) } }
+    Head("Текст")
+    Sld("Размер шрифта", s.fontScale.coerceIn(.8f, 1.2f), .8f..1.2f, 3, { "${(it * 100).toInt()}%" }) { v -> Repo.settings { it.copy(fontScale = v) } }
     Head("Форма лаза")
     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         (listOf(Triple("auto", "Каждый раз разная", MaterialShapes.Cookie9Sided)) + PORTALS).forEach { (k, t, sh) ->

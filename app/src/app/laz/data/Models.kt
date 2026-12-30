@@ -87,6 +87,7 @@ const val LOCAL = "local"
     val theme: String = "laz", val customHue: Float = 285f, val style: String = "auto",
     val dark: Int = 0, val amoled: Boolean = false, val contrast: Float = 0f,
     val portal: String = "auto", val haptics: Boolean = true, val calm: Boolean = false,
+    val fontScale: Float = 1f,
     // приложения: 0 — все через VPN, 1 — выбранные мимо, 2 — только выбранные
     val appsMode: Int = 1, val autoRu: Boolean = true,
     val bypass: Set<String> = emptySet(), val only: Set<String> = emptySet(), val ruKeep: Set<String> = emptySet(),

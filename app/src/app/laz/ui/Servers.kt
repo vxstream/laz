@@ -29,7 +29,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.laz.data.*
-import app.laz.ui.theme.LocalCalm
 import app.laz.vpn.Engine
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
@@ -140,44 +139,29 @@ val CircleShapeBig = RoundedCornerShape(28.dp)
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable private fun GroupHead(g: Group, all: List<Server>, pings: Map<String, Ping>, busy: Boolean, testing: Boolean, m: Modifier, more: () -> Unit) {
     val c = MaterialTheme.colorScheme; val ty = MaterialTheme.typography
-    val calm = LocalCalm.current
-    val accent = brandColor(g.brand) ?: c.primary
     val featured = g.featured
-    val pulse by rememberInfiniteTransition(label = "brand").animateFloat(initialValue = .55f, targetValue = 1f, animationSpec = infiniteRepeatable(tween(1500, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "pulse")
-    val glow = if (calm) .9f else pulse
     val ok = all.count { pings[it.id]?.state == Ping.OK }; val seen = all.count { pings[it.id]?.state.let { x -> x == Ping.OK || x == Ping.DEAD } }
-    val frame = if (featured) Modifier.fillMaxWidth().padding(vertical = 2.dp).clip(MaterialTheme.shapes.extraLarge)
-        .background(Brush.linearGradient(listOf(accent.copy(alpha = .22f), c.surfaceContainer, accent.copy(alpha = .1f))))
-        .border(1.5.dp, Brush.linearGradient(listOf(accent.copy(alpha = .35f + glow * .5f), accent.copy(alpha = .12f), accent.copy(alpha = .35f + glow * .5f))), MaterialTheme.shapes.extraLarge)
-        .padding(horizontal = 8.dp)
-    else Modifier.fillMaxWidth()
-    Column(m.then(frame).padding(bottom = 6.dp)) {
+    Column(m.fillMaxWidth().padding(bottom = 6.dp)) {
         Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable { Repo.patchGroup(g.id) { it.copy(collapsed = !it.collapsed) } }.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             val rot by animateFloatAsState(if (g.collapsed) -90f else 0f, spring(.5f, 300f), label = "rot")
             Ic(Ico.ExpandMore, if (g.collapsed) "Развернуть" else "Свернуть", Modifier.rotate(rot), tint = c.onSurfaceVariant); Spacer(Modifier.width(8.dp))
             if (g.logo.isNotEmpty()) {
-                Box(Modifier.size(44.dp), Alignment.Center) {
-                    if (featured) Box(Modifier.matchParentSize().clip(CircleShape).background(Brush.sweepGradient(listOf(accent, c.tertiary, accent))).graphicsLayer { rotationZ = glow * 180f })
-                    RemoteImage(g.logo, Modifier.size(if (featured) 36.dp else 40.dp))
-                }
+                RemoteImage(g.logo, Modifier.size(40.dp))
                 Spacer(Modifier.width(10.dp))
             }
             Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(g.title, Modifier.weight(1f, false), style = ty.titleLarge, color = if (featured) accent else c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (featured) { Spacer(Modifier.width(6.dp)); Ic(Ico.StarFill, "Проверенный провайдер", tint = accent, size = 18.dp) }
+                    Text(g.title, Modifier.weight(1f), style = ty.titleLarge, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (featured) { Spacer(Modifier.width(8.dp)); VerifiedBadge() }
                 }
                 AnimatedContent(if (testing) "Проверено $seen из ${all.size}" else if (seen > 0) "Работают $ok из ${all.size}" else "${all.size} ${Repo.plural(all.size, "сервер", "сервера", "серверов")}", transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "cnt") { Text(it, style = ty.bodyMedium, color = c.onSurfaceVariant) }
-                if (featured) Row(Modifier.padding(top = 4.dp).clip(CircleShape).background(accent.copy(alpha = .16f)).padding(horizontal = 8.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Ic(Ico.Check, tint = accent, size = 13.dp); Spacer(Modifier.width(4.dp)); Text("Проверенный провайдер", style = ty.labelSmall, color = accent)
-                }
             }
-            if (g.url.isNotEmpty()) IconButton({ Repo.updateSub(g.id) }, enabled = !busy, shapes = IconButtonDefaults.shapes()) { if (busy) LoadingIndicator(Modifier.size(32.dp)) else Ic(Ico.Refresh, "Обновить подписку", tint = if (featured) accent else LocalContentColor.current) }
+            if (g.url.isNotEmpty()) IconButton({ Repo.updateSub(g.id) }, enabled = !busy, shapes = IconButtonDefaults.shapes()) { if (busy) LoadingIndicator(Modifier.size(32.dp)) else Ic(Ico.Refresh, "Обновить подписку") }
             if (all.isNotEmpty()) PingAll(testing) { if (it) Repo.stopPing() else Repo.pingGroup(g.id) }
             IconButton(more, shapes = IconButtonDefaults.shapes()) { Ic(Ico.MoreVert, "Ещё") }
         }
         if (g.total > 0 || g.expire > 0 || g.used > 0) Column(Modifier.padding(start = 36.dp, end = 12.dp, top = 2.dp, bottom = 8.dp)) {
-            if (g.total > 0) { val f by animateFloatAsState((g.used.toFloat() / g.total).coerceIn(0f, 1f), spring(.8f, 60f), label = "tr"); LinearWavyProgressIndicator({ f }, Modifier.fillMaxWidth().padding(vertical = 6.dp), color = if (f > .9f) c.error else accent, trackColor = c.surfaceContainerHighest) }
+            if (g.total > 0) { val f by animateFloatAsState((g.used.toFloat() / g.total).coerceIn(0f, 1f), spring(.8f, 60f), label = "tr"); LinearWavyProgressIndicator({ f }, Modifier.fillMaxWidth().padding(vertical = 6.dp), color = if (f > .9f) c.error else c.primary, trackColor = c.surfaceContainerHighest) }
             Text(listOfNotNull(
                 if (g.total > 0) "${bytes(g.used)} из ${bytes(g.total)}" else if (g.used > 0) "${bytes(g.used)}, без ограничений" else null,
                 if (g.expire > 0) expireText(g.expire) else null,
@@ -185,6 +169,18 @@ val CircleShapeBig = RoundedCornerShape(28.dp)
         }
         if (g.error.isNotEmpty()) Note("Не обновилась: ${g.error}", c.errorContainer, c.onErrorContainer, Ico.Error, Modifier.padding(bottom = 6.dp), "Ещё раз") { Repo.updateSub(g.id) }
         GroupNotes(g)
+    }
+}
+
+@Composable private fun VerifiedBadge() {
+    val c = MaterialTheme.colorScheme
+    Row(
+        Modifier.clip(MaterialTheme.shapes.small).background(c.surfaceContainerHighest).padding(horizontal = 7.dp, vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Ic(Ico.Check, tint = c.primary, size = 13.dp)
+        Spacer(Modifier.width(4.dp))
+        Text("Проверенный провайдер", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant, maxLines = 1)
     }
 }
 
@@ -271,11 +267,7 @@ fun expireText(sec: Long): String { val left = sec * 1000 - System.currentTimeMi
                 if (g.logo.isNotEmpty()) { RemoteImage(g.logo, Modifier.size(52.dp), ContentScale.Crop); Spacer(Modifier.width(12.dp)) }
                 Column(Modifier.weight(1f)) {
                     Text(g.title, style = ty.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (g.featured) { val b = brandColor(g.brand) ?: c.primary
-                        Row(Modifier.padding(top = 4.dp).clip(CircleShape).background(b.copy(alpha = .16f)).padding(horizontal = 8.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Ic(Ico.StarFill, tint = b, size = 13.dp); Spacer(Modifier.width(4.dp)); Text("Проверенный провайдер", style = ty.labelSmall, color = b)
-                        }
-                    }
+                    if (g.featured) { Spacer(Modifier.height(4.dp)); VerifiedBadge() }
                 }
             }
         }
