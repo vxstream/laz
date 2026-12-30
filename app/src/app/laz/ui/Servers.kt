@@ -64,7 +64,7 @@ private val SORTS = listOf("Как в подписке", "Сначала быс�
     }
 
     Box(Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, 112.dp), verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+        LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, 112.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
             item("top") {
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp, start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     AnimatedContent(find, Modifier.weight(1f), transitionSpec = { fadeIn() + slideInHorizontally(spring(.7f, 300f)) { it / 4 } togetherWith fadeOut() }, label = "find") { f ->
@@ -85,10 +85,27 @@ private val SORTS = listOf("Как в подписке", "Сначала быс�
             for (g in d.groups) {
                 val mine = rows(g)
                 if (g.isLocal && d.servers.none { it.group == LOCAL } || (q.isNotBlank() && mine.isEmpty())) continue
-                item("h" + g.id) { GroupHead(g, d.servers.filter { it.group == g.id }, pings, g.id in busy, g.id in testing, Modifier.animateItem(), { gsheet = g.id }) }
-                if (!g.collapsed || q.isNotBlank()) items(mine.size, { mine[it].id }) { i ->
+                val expanded = !g.collapsed || q.isNotBlank()
+                val hasRows = expanded && mine.isNotEmpty()
+                val topShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp, bottomStart = if (hasRows) 0.dp else 28.dp, bottomEnd = if (hasRows) 0.dp else 28.dp)
+                item("h" + g.id) {
+                    GroupHead(g, d.servers.filter { it.group == g.id }, pings, g.id in busy, g.id in testing,
+                        Modifier.fillMaxWidth().clip(topShape).background(c.surfaceContainerLow).padding(horizontal = 8.dp),
+                        { gsheet = g.id })
+                }
+                if (hasRows) items(mine.size, { mine[it].id }) { i ->
                     val sv = mine[i]
-                    ServerRow(sv, pings[sv.id] ?: Ping(), sv.id == d.current?.id, i, mine.size, s.pingFull, Modifier.animateItem(), { tap(HapticFeedbackType.ContextClick); act.choose(sv) }, { tap(HapticFeedbackType.LongPress); sheet = sv.id }, s.flagSource)
+                    val bottomShape = RoundedCornerShape(bottomStart = if (i == mine.lastIndex) 28.dp else 0.dp, bottomEnd = if (i == mine.lastIndex) 28.dp else 0.dp)
+                    Box(Modifier.animateItem().fillMaxWidth().clip(bottomShape).background(c.surfaceContainerLow).padding(horizontal = 8.dp, vertical = 2.dp)) {
+                        ServerRow(
+                            sv, pings[sv.id] ?: Ping(), sv.id == d.current?.id, i, mine.size, s.pingFull,
+                            Modifier.fillMaxWidth(),
+                            { tap(HapticFeedbackType.ContextClick); act.choose(sv) },
+                            { tap(HapticFeedbackType.LongPress); sheet = sv.id },
+                            s.flagSource,
+                            s.serverSize,
+                        )
+                    }
                 }
                 item("f" + g.id) { Spacer(Modifier.height(18.dp)) }
             }
@@ -114,17 +131,24 @@ private val SORTS = listOf("Как в подписке", "Сначала быс�
 val CircleShapeBig = RoundedCornerShape(28.dp)
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable fun ServerRow(sv: Server, p: Ping, sel: Boolean, i: Int, n: Int, full: Boolean, m: Modifier, onClick: () -> Unit, onLong: () -> Unit, source: String = "country") {
+@Composable fun ServerRow(sv: Server, p: Ping, sel: Boolean, i: Int, n: Int, full: Boolean, m: Modifier, onClick: () -> Unit, onLong: () -> Unit, source: String = "country", size: Int = 1) {
     val c = MaterialTheme.colorScheme
+    val cardSize = size.coerceIn(0, 2)
     SegmentedListItem(
-        selected = sel, onClick = onClick, shapes = ListItemDefaults.segmentedShapes(i, n), modifier = m.fillMaxWidth(), onLongClick = onLong, onLongClickLabel = "Действия",
+        selected = sel, onClick = onClick, shapes = ListItemDefaults.segmentedShapes(i, n),
+        modifier = m.fillMaxWidth().heightIn(min = when (cardSize) { 0 -> 52.dp; 2 -> 92.dp; else -> 68.dp }),
+        onLongClick = onLong, onLongClickLabel = "Действия",
         colors = ListItemDefaults.segmentedColors(containerColor = c.surfaceContainer, selectedContainerColor = c.secondaryContainer),
         leadingContent = { Flag(iso(sv, p, source), 42.dp, sel, extras = Countries.emojis(sv.name)) },
         supportingContent = {
             val err = p.state == Ping.DEAD && p.err.isNotEmpty()
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (sv.open || sv.insecure) { Ic(Ico.Warning, if (sv.open) "Без шифрования" else "Сертификат не проверяется", tint = c.error, size = 14.dp); Spacer(Modifier.width(4.dp)) }
-                Text(if (err) p.err else sv.desc.ifEmpty { sv.kind() }, color = if (err) c.error else if (sel) c.onSecondaryContainer else c.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Column(verticalArrangement = Arrangement.spacedBy(if (cardSize == 2) 6.dp else 0.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (sv.open || sv.insecure) { Ic(Ico.Warning, if (sv.open) "Без шифрования" else "Сертификат не проверяется", tint = c.error, size = 14.dp); Spacer(Modifier.width(4.dp)) }
+                    Text(if (err) p.err else sv.desc.ifEmpty { sv.kind() }, color = if (err) c.error else if (sel) c.onSecondaryContainer else c.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = if (cardSize == 2) 2 else 1, overflow = TextOverflow.Ellipsis)
+                }
+                if (cardSize == 2 && sv.info.isNotBlank()) Text(sv.info, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 4, overflow = TextOverflow.Ellipsis)
+                if (cardSize == 2 && sv.banner.isNotBlank()) RemoteImage(sv.banner, Modifier.fillMaxWidth().height(104.dp))
             }
         },
         trailingContent = { PingBadge(p, full, { Repo.ping(listOf(sv.id)) }) },
@@ -140,28 +164,29 @@ val CircleShapeBig = RoundedCornerShape(28.dp)
 @Composable private fun GroupHead(g: Group, all: List<Server>, pings: Map<String, Ping>, busy: Boolean, testing: Boolean, m: Modifier, more: () -> Unit) {
     val c = MaterialTheme.colorScheme; val ty = MaterialTheme.typography
     val featured = g.featured
+    val accent = brandColor(g.brand) ?: c.primary
     val ok = all.count { pings[it.id]?.state == Ping.OK }; val seen = all.count { pings[it.id]?.state.let { x -> x == Ping.OK || x == Ping.DEAD } }
     Column(m.fillMaxWidth().padding(bottom = 6.dp)) {
-        Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable { Repo.patchGroup(g.id) { it.copy(collapsed = !it.collapsed) } }.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            val rot by animateFloatAsState(if (g.collapsed) -90f else 0f, spring(.5f, 300f), label = "rot")
-            Ic(Ico.ExpandMore, if (g.collapsed) "Развернуть" else "Свернуть", Modifier.rotate(rot), tint = c.onSurfaceVariant); Spacer(Modifier.width(8.dp))
-            if (g.logo.isNotEmpty()) {
-                RemoteImage(g.logo, Modifier.size(40.dp))
-                Spacer(Modifier.width(10.dp))
-            }
-            Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(g.title, Modifier.weight(1f), style = ty.titleLarge, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (featured) { Spacer(Modifier.width(8.dp)); VerifiedBadge() }
+        Box(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth().padding(end = if (featured) 24.dp else 0.dp).clip(MaterialTheme.shapes.medium).clickable { Repo.patchGroup(g.id) { it.copy(collapsed = !it.collapsed) } }.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                val rot by animateFloatAsState(if (g.collapsed) -90f else 0f, spring(.5f, 300f), label = "rot")
+                Ic(Ico.ExpandMore, if (g.collapsed) "Развернуть" else "Свернуть", Modifier.rotate(rot), tint = c.onSurfaceVariant); Spacer(Modifier.width(8.dp))
+                if (g.logo.isNotEmpty()) {
+                    RemoteImage(g.logo, Modifier.size(40.dp))
+                    Spacer(Modifier.width(10.dp))
                 }
-                AnimatedContent(if (testing) "Проверено $seen из ${all.size}" else if (seen > 0) "Работают $ok из ${all.size}" else "${all.size} ${Repo.plural(all.size, "сервер", "сервера", "серверов")}", transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "cnt") { Text(it, style = ty.bodyMedium, color = c.onSurfaceVariant) }
+                Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+                    Text(g.title, style = ty.titleLarge, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    AnimatedContent(if (testing) "Проверено $seen из ${all.size}" else if (seen > 0) "Работают $ok из ${all.size}" else "${all.size} ${Repo.plural(all.size, "сервер", "сервера", "серверов")}", transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "cnt") { Text(it, style = ty.bodyMedium, color = c.onSurfaceVariant) }
+                }
+                if (g.url.isNotEmpty()) IconButton({ Repo.updateSub(g.id) }, enabled = !busy, shapes = IconButtonDefaults.shapes()) { if (busy) LoadingIndicator(Modifier.size(32.dp)) else Ic(Ico.Refresh, "Обновить подписку") }
+                if (all.isNotEmpty()) PingAll(testing) { if (it) Repo.stopPing() else Repo.pingGroup(g.id) }
+                IconButton(more, shapes = IconButtonDefaults.shapes()) { Ic(Ico.MoreVert, "Ещё") }
             }
-            if (g.url.isNotEmpty()) IconButton({ Repo.updateSub(g.id) }, enabled = !busy, shapes = IconButtonDefaults.shapes()) { if (busy) LoadingIndicator(Modifier.size(32.dp)) else Ic(Ico.Refresh, "Обновить подписку") }
-            if (all.isNotEmpty()) PingAll(testing) { if (it) Repo.stopPing() else Repo.pingGroup(g.id) }
-            IconButton(more, shapes = IconButtonDefaults.shapes()) { Ic(Ico.MoreVert, "Ещё") }
+            if (featured) Ic(Ico.StarFill, "Проверенный провайдер", Modifier.align(Alignment.TopEnd).padding(top = 12.dp), tint = accent, size = 18.dp)
         }
         if (g.total > 0 || g.expire > 0 || g.used > 0) Column(Modifier.padding(start = 36.dp, end = 12.dp, top = 2.dp, bottom = 8.dp)) {
-            if (g.total > 0) { val f by animateFloatAsState((g.used.toFloat() / g.total).coerceIn(0f, 1f), spring(.8f, 60f), label = "tr"); LinearWavyProgressIndicator({ f }, Modifier.fillMaxWidth().padding(vertical = 6.dp), color = if (f > .9f) c.error else c.primary, trackColor = c.surfaceContainerHighest) }
+            if (g.total > 0) { val f by animateFloatAsState((g.used.toFloat() / g.total).coerceIn(0f, 1f), spring(.8f, 60f), label = "tr"); LinearWavyProgressIndicator({ f }, Modifier.fillMaxWidth().padding(vertical = 6.dp), color = if (f > .9f) c.error else accent, trackColor = c.surfaceContainerHighest) }
             Text(listOfNotNull(
                 if (g.total > 0) "${bytes(g.used)} из ${bytes(g.total)}" else if (g.used > 0) "${bytes(g.used)}, без ограничений" else null,
                 if (g.expire > 0) expireText(g.expire) else null,
@@ -169,18 +194,6 @@ val CircleShapeBig = RoundedCornerShape(28.dp)
         }
         if (g.error.isNotEmpty()) Note("Не обновилась: ${g.error}", c.errorContainer, c.onErrorContainer, Ico.Error, Modifier.padding(bottom = 6.dp), "Ещё раз") { Repo.updateSub(g.id) }
         GroupNotes(g)
-    }
-}
-
-@Composable private fun VerifiedBadge() {
-    val c = MaterialTheme.colorScheme
-    Row(
-        Modifier.clip(MaterialTheme.shapes.small).background(c.surfaceContainerHighest).padding(horizontal = 7.dp, vertical = 3.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Ic(Ico.Check, tint = c.primary, size = 13.dp)
-        Spacer(Modifier.width(4.dp))
-        Text("Проверенный провайдер", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant, maxLines = 1)
     }
 }
 
@@ -266,8 +279,10 @@ fun expireText(sec: Long): String { val left = sec * 1000 - System.currentTimeMi
             Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (g.logo.isNotEmpty()) { RemoteImage(g.logo, Modifier.size(52.dp), ContentScale.Crop); Spacer(Modifier.width(12.dp)) }
                 Column(Modifier.weight(1f)) {
-                    Text(g.title, style = ty.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (g.featured) { Spacer(Modifier.height(4.dp)); VerifiedBadge() }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(g.title, Modifier.weight(1f), style = ty.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (g.featured) Ic(Ico.StarFill, "Проверенный провайдер", tint = brandColor(g.brand) ?: c.primary, size = 18.dp)
+                    }
                 }
             }
         }

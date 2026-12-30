@@ -293,14 +293,19 @@ object Links {
         val name = cfg.str("remarks").ifEmpty { cfg.str("name") }.ifEmpty { "Конфиг ${index + 1}" }
         val host = ep?.str("address").orEmpty()
         val ss = main["streamSettings"] as? JsonObject
+        val meta = cfg["meta"] as? JsonObject
+        val banner = listOf(meta?.str("bannerUrl").orEmpty(), meta?.str("banner").orEmpty())
+            .firstOrNull { it.startsWith("https://", true) || it.startsWith("http://", true) }.orEmpty().take(500)
         val multi = outs.count { it.jsonObject.str("protocol") == main.str("protocol") } > 1
         return Server(
             id = sid(group, "json", name, host, ep?.str("port").orEmpty(), index.toString()), group = group, name = name, proto = "json",
             host = host, port = ep?.str("port")?.toIntOrNull() ?: 0,
             transport = main.str("protocol").let { if (it == "hysteria") "hysteria2" else it } + if (multi) " ×" + outs.count { it.jsonObject.str("protocol") == main.str("protocol") } else "",
             security = ss?.str("security").orEmpty(), outbound = cfg.toString(),
-            desc = (cfg["meta"] as? JsonObject)?.str("serverDescription").orEmpty().take(60),
+            desc = meta?.str("serverDescription").orEmpty().take(240),
             country = Countries.detect(name, host),
+            banner = banner,
+            info = meta?.str("serverInfo").orEmpty().take(500),
         )
     }
 }

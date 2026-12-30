@@ -236,7 +236,7 @@ private val FAMOUS = listOf("com.vkontakte.android", "com.avito.android", "ru.oz
         val best = Repo.best(g)
         if (best != null && best.id != d.current?.id) FilledTonalButton({ act.choose(best); close() }, ButtonDefaults.shapes(), Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(52.dp)) { Ic(Ico.Bolt, size = 20.dp); Spacer(Modifier.width(8.dp)); Text("Самый быстрый: ${Countries.stripFlag(best.name)}", maxLines = 1, overflow = TextOverflow.Ellipsis) }
         androidx.compose.foundation.lazy.LazyColumn(Modifier.padding(horizontal = 16.dp), contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
-            items(list.size, { list[it].id }) { i -> ServerRow(list[i], pings[list[i].id] ?: Ping(), list[i].id == d.current?.id, i, list.size, d.settings.pingFull, Modifier.animateItem(), { act.choose(list[i]); close() }, {}, d.settings.flagSource) }
+            items(list.size, { list[it].id }) { i -> ServerRow(list[i], pings[list[i].id] ?: Ping(), list[i].id == d.current?.id, i, list.size, d.settings.pingFull, Modifier.animateItem(), { act.choose(list[i]); close() }, {}, d.settings.flagSource, d.settings.serverSize) }
         }
     }
 }

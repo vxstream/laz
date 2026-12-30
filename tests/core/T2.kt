@@ -16,6 +16,10 @@ fun main() = runBlocking {
     check(Config.proxyTag(multi).isEmpty())
     val pingCandidates = Config.pingCandidates(multi, Settings(), null)
     check(pingCandidates.size == 2 && pingCandidates.all { it.getValue("outbounds").jsonArray.size == 1 })
+    val decorated = Links.fromConfig(J.parseToJsonElement("""{"remarks":"Decorated","outbounds":[{"protocol":"vless","settings":{"vnext":[{"address":"edge.example","port":443}]}}],"meta":{"serverDescription":"Short description","serverInfo":"Extended provider details","bannerUrl":"https://example.com/banner.jpg"}}""").jsonObject, "g", 0)!!
+    check(decorated.desc == "Short description" && decorated.info == "Extended provider details" && decorated.banner == "https://example.com/banner.jpg")
+    val unsafeBanner = Links.fromConfig(J.parseToJsonElement("""{"outbounds":[{"protocol":"vless","settings":{"vnext":[{"address":"edge.example","port":443}]}}],"meta":{"bannerUrl":"javascript:alert(1)"}}""").jsonObject, "g", 1)!!
+    check(unsafeBanner.banner.isEmpty() && Settings().serverSize == 1)
     val sv = Sub.parse(File(dir, "links.txt").readText(), emptyMap(), "g").servers; val js = Sub.parse(File(dir, "xray.json").readText(), emptyMap(), "g").servers[0]
     fun w(n: String, s: Server, st: Settings, r: HappRouting? = null) = File(dir, "$n.json").writeText(Config.run(s, AppData(servers = sv + js, groups = listOf(Group("g", "g", routing = r)), home = "RU", settings = st), geo = assets))
     w("a-hy2-obfs", sv[7], Settings()); w("b-json", js, Settings()); w("c-only-blocked", sv[1], Settings(routing = 2)); w("d-all-ads", sv[3], Settings(routing = 0, ads = true, sniffRemote = true))

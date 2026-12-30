@@ -22,6 +22,8 @@ const val LOCAL = "local"
     val country: String = "",
     val insecure: Boolean = false,
     val starred: Boolean = false,
+    val banner: String = "",
+    val info: String = "",
 )
 
 @Serializable data class Group(
@@ -88,6 +90,7 @@ const val LOCAL = "local"
     val dark: Int = 0, val amoled: Boolean = false, val contrast: Float = 0f,
     val portal: String = "auto", val haptics: Boolean = true, val calm: Boolean = false,
     val fontScale: Float = 1f,
+    val serverSize: Int = 1,
     // приложения: 0 — все через VPN, 1 — выбранные мимо, 2 — только выбранные
     val appsMode: Int = 1, val autoRu: Boolean = true,
     val bypass: Set<String> = emptySet(), val only: Set<String> = emptySet(), val ruKeep: Set<String> = emptySet(),

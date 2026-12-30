@@ -19,7 +19,8 @@
 <p align="center">
   <a href="https://github.com/vxstream/laz/releases/latest"><b>Скачать APK</b></a> ·
   <a href="#сборка-без-gradle">Собрать самому</a> ·
-  <a href="#подписки">Подписки</a> ·
+  <a href="docs/APP.md">Инструкция</a> ·
+  <a href="docs/PROVIDERS.md">Провайдерам</a> ·
   <a href="providers.json">Проверенные провайдеры</a>
 </p>
 
@@ -32,10 +33,10 @@
 | **Протоколы** | VLESS (Reality, uTLS, XTLS-Vision, WS/gRPC/XHTTP/HTTPUpgrade/QUIC), VMess, Trojan, Shadowsocks, Hysteria 2, WireGuard, SOCKS, JSON-конфиги Xray |
 | **Подписки** | ссылки и base64-списки, заголовки `profile-*`, `sub-info-*`, `announce`, `routing`; автообновление; маршруты, приложения и DNS от провайдера |
 | **Флаги серверов** | эмодзи или ровная квадратная плитка; источник — страна выхода или флаг из названия сервера; эмодзи из ремарки (до 4) по углам флага |
-| **Провайдеры** | логотип подписки; проверенные провайдеры из реестра получают фирменный цвет, градиентную шапку со свечением и бейдж «Проверенный провайдер» |
+| **Провайдеры** | логотип и сведения подписки; подтверждённые провайдеры отмечены фирменной звёздочкой |
 | **Сеть** | Xray-core + Hysteria 2 в `liblaz.so`; проверка пинга через прокси, скорость, страна выхода; при смене Wi‑Fi ↔ мобильный интернет сам поднимает туннель и сообщает об этом |
 | **Обход блокировок** | локальный DNS, роутинг «местное напрямую», блокировка рекламы и QUIC, фрагментация TLS, обход приложений мимо VPN |
-| **Оформление** | 20+ тем Material 3 Expressive, свой цвет, AMOLED, иконка в лаунчере под выбранную тему, Material Shapes, анимации «лаза» |
+| **Оформление** | 20+ тем Material 3 Expressive, свой цвет, AMOLED, размер текста и карточек серверов, иконка в лаунчере, Material Shapes |
 | **Обновления** | по воздуху из GitHub Releases: необязательное окно с описанием «Что нового», скачивание и установка |
 
 ## Скриншоты
@@ -54,8 +55,8 @@ tools/build-core.sh   # Go → liblaz.so через clang из NDK
 ./build.sh            # aapt2 → javac → kotlinc → R8 → zipalign → apksigner
 ```
 
-Готовый APK окажется в `release/Laz-1.5.apk` (Android 8.0 и новее, arm64 и armv7).
-`./build.sh res|code|dex|pack` запускает один шаг; версия задаётся так: `VN=1.5 VC=6 ./build.sh`.
+Готовый APK окажется в `release/Laz-1.6.apk` (Android 8.0 и новее, arm64 и armv7).
+`./build.sh res|code|dex|pack` запускает один шаг; версия задаётся так: `VN=1.6 VC=7 ./build.sh`.
 
 Сборка также идёт в [GitHub Actions](.github/workflows/build.yml): на тег `v*` workflow собирает APK, прикладывает его к релизу и тем самым публикует обновление для уже установленных приложений.
 
@@ -73,17 +74,10 @@ tools/build-core.sh   # Go → liblaz.so через clang из NDK
 | `tools/` | сборка, geo-базы, иконки |
 | `tests/` | проверки на компьютере: `ui/run.sh` рисует экраны, `T_CLASS=E2E ui/run.sh` гоняет VPN-сервис, `ui/smoke.sh` проверяет код после R8 |
 
-## Подписки
+## Документация
 
-Форматы: список ссылок (обычный или base64), JSON-конфиги Xray. Протоколы: VLESS, VMess, Trojan, Shadowsocks, Hysteria 2, WireGuard, SOCKS.
-
-Хедеры (или строки `#ключ: значение` в теле): `profile-title`, `profile-logo`, `subscription-userinfo`, `profile-update-interval`, `support-url`, `profile-web-page-url`, `announce`, `content-disposition`, `routing`, `routing-enable`, `new-url`, `new-domain`, `fallback-url`, `sub-info-*`, `sub-expire-button-link`, `per-app-proxy-mode`, `per-app-proxy-list`, `check-url-via-proxy`, `test-url`, `change-user-agent`, `fragmentation-*`.
-
-- `profile-logo: https://…` — логотип подписки (только ссылка), показывается в шапке группы и в окне подписки.
-- Описание сервера — в ссылке: `…#Имя?serverDescription=<base64>`, либо `meta.serverDescription` в JSON-конфиге; показывается в карточке и окне сервера.
-- Флаги: в настройках «Подписки» выбираются вид флага (эмодзи или квадратная плитка с настоящим флагом с CDN flagcdn.com, вписанным в квадрат без искажения пропорций) и источник (страна выхода / флаг из названия сервера). Эмодзи из названия сервера помимо флага показываются по углам флага (до 4); если флага нет — глобус.
-
-Диплинки: `laz://import/<ссылка>`, `hiddify://import/…`, `hiddify://install-sub?url=…`, `happ://add/…`, `happ://routing/onadd/…`, а также сами `vless://`, `hysteria2://` и другие. Ссылки `happ://crypt…` открывает только Happ.
+- [Инструкция по приложению](docs/APP.md) — подключение, серверы, настройки и диагностика.
+- [Для провайдеров](docs/PROVIDERS.md) — формат подписок, метаданные, баннеры JSON-конфигов и контакты для добавления в реестр.
 
 ## Проверенные провайдеры
 
@@ -97,7 +91,7 @@ tools/build-core.sh   # Go → liblaz.so через clang из NDK
 }
 ```
 
-Если домен подписки (или её `profile-web-page-url` / `support-url`) совпадает с `domain` из реестра, подписка получает градиентную шапку со свечением, фирменный цвет, логотип с вращающимся кольцом и бейдж «Проверенный провайдер». Остальные подписки выглядят как обычно.
+Если домен подписки (или её `profile-web-page-url` / `support-url`) совпадает с `domain` из реестра, у группы показывается фирменная звёздочка. Цвет применяется как небольшой акцент, а не как отдельная яркая тема.
 
 ## Обновления
 

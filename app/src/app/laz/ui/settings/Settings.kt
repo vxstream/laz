@@ -151,6 +151,9 @@ enum class Page(val title: String) { Look("Оформление"), Apps("При�
     Sld("Контраст", s.contrast, 0f..1f, 3, { when { it < .1f -> "обычный"; it < .6f -> "выше"; else -> "высокий" } }) { v -> Repo.settings { it.copy(contrast = v) } }
     Head("Текст")
     Sld("Размер шрифта", s.fontScale.coerceIn(.8f, 1.2f), .8f..1.2f, 3, { "${(it * 100).toInt()}%" }) { v -> Repo.settings { it.copy(fontScale = v) } }
+    Head("Карточки серверов")
+    Seg(listOf(0 to "Мелкие", 1 to "Обычные", 2 to "Крупные"), s.serverSize.coerceIn(0, 2)) { v -> Repo.settings { it.copy(serverSize = v) } }
+    Hint("В крупных карточках JSON-конфигов дополнительно показываются описание, информация и баннер из meta.")
     Head("Форма лаза")
     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         (listOf(Triple("auto", "Каждый раз разная", MaterialShapes.Cookie9Sided)) + PORTALS).forEach { (k, t, sh) ->
