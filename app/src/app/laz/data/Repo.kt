@@ -119,10 +119,32 @@ object Repo {
 
     // ── подписки ─────────────────────────────────────────────────────────
     private fun headers(s: Settings, g: Group, ua: String? = null): Map<String, String> = buildMap {
-        put("User-Agent", ua ?: g.userAgent.ifEmpty { userAgent(s.ua) })
-        put("Accept", "*/*"); put("Accept-Language", "ru-RU,ru;q=0.9,en;q=0.7")
-        if (s.hwid) { put("X-Hwid", _data.value.hwid); put("X-Device-Os", "Android"); put("X-Ver-Os", Build.VERSION.RELEASE ?: ""); put("X-Device-Model", "${Build.MANUFACTURER} ${Build.MODEL}") }
+        fun set(name: String, value: String) {
+            keys.firstOrNull { it.equals(name, ignoreCase = true) }?.let { remove(it) }
+            put(name, value)
+        }
+        set("User-Agent", ua ?: g.userAgent.ifEmpty { userAgent(s.ua) })
+        set("Accept", "*/*"); set("Accept-Language", "ru-RU,ru;q=0.9,en;q=0.7")
+        if (s.hwid) { set("X-Hwid", _data.value.hwid); set("X-Device-Os", "Android"); set("X-Ver-Os", Build.VERSION.RELEASE ?: ""); set("X-Device-Model", "${Build.MANUFACTURER} ${Build.MODEL}") }
+        g.headers.forEach { (name, value) -> set(name, value) }
     }
+
+    fun parseCustomHeaders(raw: String): Map<String, String>? {
+        val result = linkedMapOf<String, String>()
+        for (line in raw.lineSequence()) {
+            if (line.isBlank()) continue
+            val split = line.indexOf(':')
+            if (split <= 0) return null
+            val name = line.substring(0, split).trim()
+            val value = line.substring(split + 1).trim()
+            if (!HEADER_NAME.matches(name) || value.any { it == '\r' || it == '\n' || it.code < 0x20 && it != '\t' || it.code == 0x7f }) return null
+            result.keys.firstOrNull { it.equals(name, ignoreCase = true) }?.let { result.remove(it) }
+            result[name] = value
+        }
+        return result
+    }
+
+    private val HEADER_NAME = Regex("[!#$%&'*+.^_`|~0-9A-Za-z-]+")
     fun userAgent(k: String) = when (k) { "laz" -> "Laz/$VERSION (Android; Xray)"; "v2rayng" -> "v2rayNG/1.10.5"; "happ" -> "Happ/4.5.6"; "hiddify" -> "HiddifyNext/2.5.7 (android) like ClashMeta v2ray sing-box"; else -> k }
 
     fun updateSub(id: String, first: Boolean = false, quiet: Boolean = false) = scope.launch { refreshSub(id, first, quiet) }
@@ -236,7 +258,9 @@ object Repo {
         synchronized(jobs) { list.forEach { jobs[it.id] = me } }
         _pings.update { m -> m + list.associate { it.id to (m[it.id] ?: Ping()).copy(state = Ping.TEST, err = "") } }
         try {
-            Core.ping(PingRequest(items, s.pingUrl, PING_URLS.first { it != s.pingUrl && it.startsWith("https") }, s.pingTimeout, s.pingConc, geo = geo)).collect { ev -> absorb(ev) }
+            val primaryUrls = items.mapNotNull { it.url.takeIf(String::isNotEmpty) }.toSet() + s.pingUrl
+            val fallbacks = PING_URLS.filterNot { it in primaryUrls }
+            Core.ping(PingRequest(items, s.pingUrl, fallbacks.firstOrNull().orEmpty(), s.pingTimeout, s.pingConc, retries = 2, geo = geo, fallbacks = fallbacks)).collect { ev -> absorb(ev) }
         } finally {
             synchronized(jobs) { list.forEach { if (jobs[it.id] === me) jobs.remove(it.id) } }
             val set = list.map { it.id }.toSet()
@@ -306,7 +330,7 @@ object Repo {
 
     fun plural(n: Int, a: String, b: String, c: String): String { val x = n % 100; return if (x in 11..14) c else when (x % 10) { 1 -> a; 2, 3, 4 -> b; else -> c } }
 
-    const val VERSION = "1.2"
+    const val VERSION = "1.3"
     const val GEOSITE = "https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geosite.dat"
     const val GEOIP = "https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geoip.dat"
 }

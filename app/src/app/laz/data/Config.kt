@@ -68,7 +68,9 @@ object Config {
     private fun mainOut(outs: List<JsonObject>) = outs.firstOrNull { it.str("protocol") !in SERVICE } ?: outs.first()
 
     fun proxyTag(srv: Server): String = if (srv.proto != "json") PROXY else runCatching {
-        mainOut(J.parseToJsonElement(srv.outbound).jsonObject.list("outbounds").map { it.jsonObject }).str("tag").ifEmpty { PROXY }
+        val outs = J.parseToJsonElement(srv.outbound).jsonObject.list("outbounds").map { it.jsonObject }
+        if (outs.count { it.str("protocol").isNotEmpty() && it.str("protocol") !in SERVICE } > 1) ""
+        else mainOut(outs).str("tag").ifEmpty { PROXY }
     }.getOrDefault("")
 
     /** Микро-конфиг: только аутбаунд, без TUN, DNS и правил — поднимается за единицы миллисекунд. */
@@ -124,10 +126,38 @@ object Config {
             val outs = src.list("outbounds").map { tune(it.jsonObject, s, g) }.toMutableList()
             val tag = mainOut(outs).str("tag")
             if (tag.isEmpty()) { val m = outs.indexOf(mainOut(outs)); outs[m] = outs[m].with("tag" to JsonPrimitive(PROXY)) }
+            val proxyOuts = outs.filter { it.str("protocol").isNotEmpty() && it.str("protocol") !in SERVICE }
+            val sourceTags = proxyOuts.map { it.str("tag") }.filter { it.isNotEmpty() }.toSet()
+            val routingSrc = src.obj("routing")
+            val usedTags = (outs.map { it.str("tag") } + routingSrc.list("balancers").map { it.jsonObject.str("tag") })
+                .filter { it.isNotEmpty() }.toMutableSet()
+            fun freshTag(base: String): String {
+                var candidate = base
+                var suffix = 2
+                while (candidate in usedTags) candidate = "$base-${suffix++}"
+                usedTags += candidate
+                return candidate
+            }
+            val failoverOuts = if (proxyOuts.size > 1) proxyOuts.mapIndexed { index, outbound ->
+                freshTag("laz-failover-$index") to outbound
+            } else emptyList()
+            val failoverTag = if (failoverOuts.isNotEmpty()) freshTag("laz-failover") else ""
+            val failoverRules = if (failoverOuts.isNotEmpty()) listOf(
+                buildJsonObject {
+                    put("tag", failoverTag)
+                    put("selector", arr(failoverOuts.map { it.first }))
+                    putJsonObject("strategy") { put("type", "leastPing") }
+                    put("fallbackTag", failoverOuts.first().first)
+                },
+            ) else emptyList()
+            outs += failoverOuts.map { (tag, outbound) -> outbound.with("tag" to JsonPrimitive(tag)) }
             if (outs.none { it.str("tag") == DNS }) outs += dnsOut
             if (outs.none { it.str("tag") == DIRECT }) outs += buildJsonObject { put("tag", DIRECT); put("protocol", "freedom") }
-            val rules = src.obj("routing").list("rules").map { it.jsonObject }.mapNotNull { rule ->
+            val rules = routingSrc.list("rules").map { it.jsonObject }.mapNotNull { rule ->
                 var x = rule
+                val target = x.str("outboundTag")
+                if (failoverTag.isNotEmpty() && target in sourceTags)
+                    x = x.with("outboundTag" to null, "balancerTag" to JsonPrimitive(failoverTag))
                 (x["inboundTag"] as? JsonArray)?.let { t -> x = x.with("inboundTag" to arr(t.map { it.jsonPrimitive.content }.flatMap { if (it in listOf("socks", "http", "mixed", "socks-in", "http-in", "tun-in")) listOf(it, "tun") else listOf(it) })) }
                 for (k in listOf("domain", "ip", "source")) (x[k] as? JsonArray)?.let { a ->
                     val was = a.map { it.jsonPrimitive.content }; val now = clean(was)
@@ -143,13 +173,21 @@ object Config {
                     add(buildJsonObject { put("ip", arr(clean(reg.ips + "geoip:private"))); put("outboundTag", DIRECT) })
                 }
             }
+            val observatory = if (failoverOuts.isNotEmpty()) src.obj("observatory").with(
+                "subjectSelector" to arr((src.obj("observatory").list("subjectSelector").mapNotNull { (it as? JsonPrimitive)?.contentOrNull } + failoverOuts.map { it.first }).distinct()),
+                "probeURL" to (src.obj("observatory")["probeURL"] ?: JsonPrimitive(g?.pingUrl?.takeIf { it.startsWith("http") } ?: "https://www.gstatic.com/generate_204")),
+                "probeInterval" to (src.obj("observatory")["probeInterval"] ?: JsonPrimitive("3s")),
+                "enableConcurrency" to JsonPrimitive(true),
+            ) else src["observatory"]
             val dns = (src["dns"] as? JsonObject)?.let { dn -> dn.with("servers" to JsonArray(dn.list("servers").map { e ->
                 (e as? JsonObject)?.let { o -> var y = o; for (k in listOf("domains", "expectIPs", "expectedIPs")) (o[k] as? JsonArray)?.let { a -> y = y.with(k to arr(clean(a.map { it.jsonPrimitive.content }))) }; y } ?: e
             })) } ?: buildJsonObject { putJsonArray("servers") { add(s.dnsRemote) }; put("queryStrategy", if (s.ipv6) "UseIP" else "UseIPv4") }
             return src.with(
                 "log" to null, "api" to null, "metrics" to null, "remarks" to null, "meta" to null, "env" to env,
                 "inbounds" to JsonArray(listOf(inbound)), "outbounds" to JsonArray(outs), "dns" to dns, "stats" to JsonObject(emptyMap()), "policy" to policy,
-                "routing" to src.obj("routing").with("rules" to JsonArray(own + rules)),
+                "observatory" to observatory,
+                "routing" to routingSrc.with("rules" to JsonArray(own + rules + if (failoverTag.isNotEmpty()) listOf(buildJsonObject { put("network", "tcp,udp"); put("balancerTag", failoverTag) }) else emptyList()),
+                    "balancers" to JsonArray(routingSrc.list("balancers") + failoverRules)),
             ).toString()
         }
 

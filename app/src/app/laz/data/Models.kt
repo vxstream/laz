@@ -43,6 +43,7 @@ const val LOCAL = "local"
     val fallbackUrl: String = "",
     val pingUrl: String = "",
     val userAgent: String = "",
+    val headers: Map<String, String> = emptyMap(),
     val routing: HappRouting? = null,
     val appsMode: String = "", val apps: List<String> = emptyList(),
     val fragment: String = "",

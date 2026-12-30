@@ -36,6 +36,7 @@ type pingReq struct {
 	Items       []pingItem `json:"items"`
 	URL         string     `json:"url"`
 	Fallback    string     `json:"fallback"`
+	Fallbacks   []string   `json:"fallbacks"`
 	Timeout     int        `json:"timeout"`
 	Concurrency int        `json:"concurrency"`
 	Rounds      int        `json:"rounds"`
@@ -190,8 +191,12 @@ func (j *pingJob) probe(ctx context.Context, r *pingReq, t task, geo *sync.WaitG
 	if u == "" {
 		u = r.URL
 	}
-	if t.attempt > 0 && r.Fallback != "" {
-		u = r.Fallback // второй заход — по запасному адресу
+	if t.attempt > 0 {
+		if len(r.Fallbacks) > 0 {
+			u = r.Fallbacks[(t.attempt-1)%len(r.Fallbacks)]
+		} else if r.Fallback != "" {
+			u = r.Fallback
+		}
 	}
 	tctx, cancel := context.WithTimeout(ctx, time.Duration(r.Timeout)*time.Millisecond)
 	full, _, err := hit(tctx, c, u)

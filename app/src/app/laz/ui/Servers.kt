@@ -262,6 +262,7 @@ fun expireText(sec: Long): String { val left = sec * 1000 - System.currentTimeMi
 @Composable private fun GroupSheet(g: Group, all: List<Server>, pings: Map<String, Ping>, close: () -> Unit) {
     val c = MaterialTheme.colorScheme; val ty = MaterialTheme.typography; val uri = LocalUriHandler.current; val ctx = LocalContext.current
     var name by remember { mutableStateOf(g.title) }; var sure by remember { mutableStateOf(false) }
+    var customHeaders by remember(g.id) { mutableStateOf(g.headers.entries.joinToString("\n") { "${it.key}: ${it.value}" }) }
     val dead = all.filter { pings[it.id]?.state == Ping.DEAD }
     fun open(u: String) { runCatching { uri.openUri(u) }.onFailure { Repo.say("Нечем открыть ссылку") } }
     Sheet(close) {
@@ -285,6 +286,19 @@ fun expireText(sec: Long): String { val left = sec * 1000 - System.currentTimeMi
             g.routing?.let { Text("Прислала свои маршруты: «${it.Name.ifEmpty { "без имени" }}»", Modifier.padding(4.dp), style = ty.bodyMedium, color = c.onSurfaceVariant) }
             if (g.appsMode in listOf("on", "bypass") && g.apps.isNotEmpty()) Text("Прислала список приложений: ${g.apps.size}", Modifier.padding(4.dp), style = ty.bodyMedium, color = c.onSurfaceVariant)
             Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) { Text("Обновлять саму", Modifier.weight(1f), style = ty.titleMedium); Switch(g.autoUpdate, { v -> Repo.patchGroup(g.id) { it.copy(autoUpdate = v) } }) }
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(
+                customHeaders, { customHeaders = it }, Modifier.fillMaxWidth(),
+                label = { Text("Дополнительные HTTP-заголовки") },
+                placeholder = { Text("X-Example: value") },
+                supportingText = { Text("По одному на строку; свои значения заменяют стандартные с тем же именем.") },
+                minLines = 2, maxLines = 6, shape = MaterialTheme.shapes.medium,
+            )
+            TextButton({
+                val parsed = Repo.parseCustomHeaders(customHeaders)
+                if (parsed == null) Repo.say("Заголовки должны быть в формате «Имя: значение»")
+                else { Repo.patchGroup(g.id) { it.copy(headers = parsed) }; Repo.say("Заголовки сохранены") }
+            }) { Text("Сохранить заголовки") }
             Spacer(Modifier.height(8.dp))
         }
         Rows(

@@ -18,7 +18,8 @@ val JPretty = Json(J) { prettyPrint = true }
 @Serializable data class PingItem(val id: String, val config: JsonObject, val tag: String = "", val url: String = "")
 @Serializable data class PingRequest(
     val items: List<PingItem>, val url: String, val fallback: String, val timeout: Int, val concurrency: Int,
-    val rounds: Int = 2, val retries: Int = 1, val geo: Boolean = false, val speedSec: Int = 0, val speedUrl: String = "",
+    val rounds: Int = 2, val retries: Int = 0, val geo: Boolean = false, val speedSec: Int = 0, val speedUrl: String = "",
+    val fallbacks: List<String> = emptyList(),
 )
 @Serializable data class PingEvent(
     val id: String, val t: String, val rtt: Int = 0, val full: Int = 0, val err: String = "",
