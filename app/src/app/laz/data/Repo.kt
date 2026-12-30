@@ -253,14 +253,18 @@ object Repo {
         val d = _data.value; val s = d.settings
         val list = d.servers.filter { it.id in ids && _pings.value[it.id]?.state != Ping.TEST }
         if (list.isEmpty()) return
-        val items = list.mapNotNull { sv -> runCatching { val g = d.group(sv.group); PingItem(sv.id, Config.ping(sv, s, g), url = if (s.provider) g?.pingUrl.orEmpty() else "") }.getOrNull() }
+        val items = list.mapNotNull { sv -> runCatching {
+            val g = d.group(sv.group)
+            val candidates = Config.pingCandidates(sv, s, g)
+            PingItem(sv.id, candidates.first(), url = if (s.provider) g?.pingUrl.orEmpty() else "", candidates = candidates.drop(1))
+        }.getOrNull() }
         val me = currentCoroutineContext()[Job]!!
         synchronized(jobs) { list.forEach { jobs[it.id] = me } }
         _pings.update { m -> m + list.associate { it.id to (m[it.id] ?: Ping()).copy(state = Ping.TEST, err = "") } }
         try {
             val primaryUrls = items.mapNotNull { it.url.takeIf(String::isNotEmpty) }.toSet() + s.pingUrl
             val fallbacks = PING_URLS.filterNot { it in primaryUrls }
-            Core.ping(PingRequest(items, s.pingUrl, fallbacks.firstOrNull().orEmpty(), s.pingTimeout, s.pingConc, retries = 2, geo = geo, fallbacks = fallbacks)).collect { ev -> absorb(ev) }
+            Core.ping(PingRequest(items, s.pingUrl, fallbacks.firstOrNull().orEmpty(), s.pingTimeout, s.pingConc, retries = fallbacks.size, geo = geo, fallbacks = fallbacks)).collect { ev -> absorb(ev) }
         } finally {
             synchronized(jobs) { list.forEach { if (jobs[it.id] === me) jobs.remove(it.id) } }
             val set = list.map { it.id }.toSet()
@@ -286,7 +290,10 @@ object Repo {
         val d = _data.value; val sv = d.servers.firstOrNull { it.id == id } ?: return@launch
         if (speeding.value.isNotEmpty() || !coreReady.await()) return@launch
         speeding.value = id
-        try { Core.ping(PingRequest(listOf(PingItem(id, Config.ping(sv, d.settings, d.group(sv.group)))), d.settings.pingUrl, "", 6000, 1, geo = true, speedSec = 6, speedUrl = "https://speed.cloudflare.com/__down?bytes=50000000")).collect { absorb(it) } }
+        try {
+            val candidates = Config.pingCandidates(sv, d.settings, d.group(sv.group))
+            Core.ping(PingRequest(listOf(PingItem(id, candidates.first(), candidates = candidates.drop(1))), d.settings.pingUrl, "", 6000, 1, geo = true, speedSec = 6, speedUrl = "https://speed.cloudflare.com/__down?bytes=50000000")).collect { absorb(it) }
+        }
         finally { speeding.value = "" }
     }
 
@@ -330,7 +337,7 @@ object Repo {
 
     fun plural(n: Int, a: String, b: String, c: String): String { val x = n % 100; return if (x in 11..14) c else when (x % 10) { 1 -> a; 2, 3, 4 -> b; else -> c } }
 
-    const val VERSION = "1.3"
+    const val VERSION = "1.4"
     const val GEOSITE = "https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geosite.dat"
     const val GEOIP = "https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geoip.dat"
 }

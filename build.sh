@@ -4,7 +4,7 @@
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")" && pwd); TC=${TC:-/var/tmp/tc}; W=${W:-/var/tmp/w/apk}; BT=$TC/build-tools; AJ=$TC/platform/android.jar
 export JAVA_HOME=$TC/jdk PATH=$TC/jdk/bin:$PATH TMPDIR=${TMPDIR:-/var/tmp}
-VC=${VC:-4}; VN=${VN:-1.3}; MINSDK=26; STAGE=${1:-all}
+VC=${VC:-5}; VN=${VN:-1.4}; MINSDK=26; STAGE=${1:-all}
 mkdir -p "$W"
 prep() { # распаковка aar → classes.jar + res
   [ -f "$W/prep.ok" ] && return; rm -rf "$W/lib" "$W/flat"; mkdir -p "$W/lib" "$W/flat"; : > "$W/rules.pro"; : > "$W/cp.txt"; : > "$W/rpk.txt"

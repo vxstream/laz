@@ -27,10 +27,11 @@ import (
 //          задержка «телефон → сервер → интернет → обратно».
 
 type pingItem struct {
-	ID     string          `json:"id"`
-	Config json.RawMessage `json:"config"`
-	Tag    string          `json:"tag"`
-	URL    string          `json:"url"`
+	ID         string            `json:"id"`
+	Config     json.RawMessage   `json:"config"`
+	Tag        string            `json:"tag"`
+	URL        string            `json:"url"`
+	Candidates []json.RawMessage `json:"candidates"`
 }
 type pingReq struct {
 	Items       []pingItem `json:"items"`
@@ -56,8 +57,9 @@ type event struct {
 	Mbps float64 `json:"mbps,omitempty"`
 }
 type pingJob struct {
-	ev     chan event
-	cancel context.CancelFunc
+	ev           chan event
+	cancel       context.CancelFunc
+	candidateSem chan struct{}
 }
 
 var (
@@ -85,7 +87,7 @@ func pingOpen(raw []byte) (int64, error) {
 		r.Rounds = 2
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	j := &pingJob{ev: make(chan event, len(r.Items)*4+64), cancel: cancel}
+	j := &pingJob{ev: make(chan event, len(r.Items)*4+64), cancel: cancel, candidateSem: make(chan struct{}, min(r.Concurrency, 64))}
 	id := jobID.Add(1)
 	jobs.Store(id, j)
 	go j.run(ctx, &r)
@@ -178,15 +180,6 @@ func (j *pingJob) probe(ctx context.Context, r *pingReq, t task, geo *sync.WaitG
 	if t.attempt == 0 {
 		j.send(ctx, event{ID: it.ID, T: "start"})
 	}
-	i, err := newInstance(it.Config)
-	if err != nil {
-		// битый конфиг повторять бессмысленно
-		j.send(ctx, event{ID: it.ID, T: "fail", Err: shortErr(err)})
-		return true
-	}
-	c := newClient(i, it.Tag)
-	done := func() { c.CloseIdleConnections(); i.Close() }
-
 	u := it.URL
 	if u == "" {
 		u = r.URL
@@ -198,13 +191,104 @@ func (j *pingJob) probe(ctx context.Context, r *pingReq, t task, geo *sync.WaitG
 			u = r.Fallback
 		}
 	}
-	tctx, cancel := context.WithTimeout(ctx, time.Duration(r.Timeout)*time.Millisecond)
-	full, _, err := hit(tctx, c, u)
-	if err != nil {
-		cancel()
-		go done()
-		return fail(err)
+
+	configs := append([]json.RawMessage{it.Config}, it.Candidates...)
+	deadline := time.Now().Add(time.Duration(r.Timeout) * time.Millisecond)
+	searchCtx, cancelSearch := context.WithDeadline(ctx, deadline)
+	type candidateResult struct {
+		i       *core.Instance
+		c       *http.Client
+		full    time.Duration
+		err     error
+		valid   bool
+		release func()
 	}
+	results := make(chan candidateResult, len(configs))
+	jobs := make(chan json.RawMessage, len(configs))
+	for _, cfg := range configs {
+		jobs <- cfg
+	}
+	close(jobs)
+	var workers sync.WaitGroup
+	for range min(len(configs), 4) {
+		workers.Add(1)
+		go func() {
+			defer workers.Done()
+			for cfg := range jobs {
+				select {
+				case j.candidateSem <- struct{}{}:
+				case <-searchCtx.Done():
+					return
+				}
+				release := func() { <-j.candidateSem }
+				if searchCtx.Err() != nil {
+					release()
+					return
+				}
+				i, e := newInstance(cfg)
+				if e != nil {
+					release()
+					results <- candidateResult{err: e}
+					continue
+				}
+				c := newClient(i, it.Tag)
+				full, _, e := hit(searchCtx, c, u)
+				if e != nil {
+					c.CloseIdleConnections()
+					i.Close()
+					release()
+					results <- candidateResult{err: e, valid: true}
+					continue
+				}
+				results <- candidateResult{i: i, c: c, full: full, valid: true, release: release}
+			}
+		}()
+	}
+	go func() {
+		workers.Wait()
+		close(results)
+	}()
+	var winner *candidateResult
+	var lastErr error
+	valid := 0
+	for result := range results {
+		if result.valid {
+			valid++
+		}
+		if result.err != nil {
+			lastErr = result.err
+			continue
+		}
+		if winner == nil {
+			winner = &result
+			cancelSearch()
+		} else {
+			result.c.CloseIdleConnections()
+			result.i.Close()
+			result.release()
+		}
+	}
+	cancelSearch()
+	if winner == nil {
+		if valid == 0 {
+			if lastErr == nil {
+				lastErr = ctx.Err()
+			}
+			if lastErr == nil {
+				lastErr = errors.New("invalid ping config")
+			}
+			j.send(ctx, event{ID: it.ID, T: "fail", Err: shortErr(lastErr)})
+			return true
+		}
+		if lastErr == nil {
+			lastErr = errors.New("no outbound responded")
+		}
+		return fail(lastErr)
+	}
+
+	i, c, full := winner.i, winner.c, winner.full
+	done := func() { c.CloseIdleConnections(); i.Close(); winner.release() }
+	tctx, cancel := context.WithDeadline(ctx, deadline)
 	best := time.Duration(0)
 	for k := 0; k < r.Rounds; k++ {
 		d, _, e := hit(tctx, c, u)

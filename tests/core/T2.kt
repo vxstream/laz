@@ -14,6 +14,8 @@ fun main() = runBlocking {
     check(routing.getValue("rules").jsonArray.any { (it as JsonObject)["balancerTag"] != null })
     check(failover.getValue("observatory").jsonObject["subjectSelector"] != null)
     check(Config.proxyTag(multi).isEmpty())
+    val pingCandidates = Config.pingCandidates(multi, Settings(), null)
+    check(pingCandidates.size == 2 && pingCandidates.all { it.getValue("outbounds").jsonArray.size == 1 })
     val sv = Sub.parse(File(dir, "links.txt").readText(), emptyMap(), "g").servers; val js = Sub.parse(File(dir, "xray.json").readText(), emptyMap(), "g").servers[0]
     fun w(n: String, s: Server, st: Settings, r: HappRouting? = null) = File(dir, "$n.json").writeText(Config.run(s, AppData(servers = sv + js, groups = listOf(Group("g", "g", routing = r)), home = "RU", settings = st), geo = assets))
     w("a-hy2-obfs", sv[7], Settings()); w("b-json", js, Settings()); w("c-only-blocked", sv[1], Settings(routing = 2)); w("d-all-ads", sv[3], Settings(routing = 0, ads = true, sniffRemote = true))

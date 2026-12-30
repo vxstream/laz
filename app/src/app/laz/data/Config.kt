@@ -84,6 +84,15 @@ object Config {
         return buildJsonObject { put("outbounds", JsonArray(outs)) }
     }
 
+    /** Отдельная ping-проба на каждый proxy-outbound JSON-профиля. */
+    fun pingCandidates(srv: Server, s: Settings, g: Group?): List<JsonObject> {
+        if (srv.proto != "json") return listOf(ping(srv, s, g))
+        val outs = J.parseToJsonElement(srv.outbound).jsonObject.list("outbounds").map { it.jsonObject }
+            .filter { it.str("protocol").isNotEmpty() && it.str("protocol") !in SERVICE }
+        if (outs.size < 2) return listOf(ping(srv, s, g))
+        return outs.map { outbound -> buildJsonObject { put("outbounds", JsonArray(listOf(tune(outbound, s, g)))) } }
+    }
+
     fun tun(mtu: Int, remote: Boolean) = buildJsonObject {
         put("tag", "tun"); put("protocol", "tun")
         putJsonObject("settings") { put("name", "laz0"); put("mtu", mtu) }

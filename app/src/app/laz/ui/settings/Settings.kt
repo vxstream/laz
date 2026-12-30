@@ -282,7 +282,7 @@ private fun rng(v: String) = Regex("\\d{1,4}(-\\d{1,4})?").matches(v)
     Head("Темп")
     Sld("Серверов сразу", s.pingConc.toFloat(), 8f..64f, 6, { "${it.toInt()}" }) { v -> Repo.settings { it.copy(pingConc = v.toInt()) } }
     Spacer(Modifier.height(8.dp)); Sld("Ждать ответа", s.pingTimeout / 1000f, 2f..10f, 7, { "${it.toInt()} с" }) { v -> Repo.settings { it.copy(pingTimeout = v.toInt() * 1000) } }
-    Hint("Молчащий сервер проверяется повторно через другие адреса, чтобы временный сбой проверки не помечал его нерабочим.")
+    Hint("При сбое проверяются другие адреса и, для JSON-профиля, все proxy-серверы внутри него.")
     Head("Куда идёт запрос")
     Pack(*PING_URLS.map { u -> @Composable { sh: ListItemShapes -> Pick(sh, u.substringAfter("://").substringBefore('/') + if (u.startsWith("https")) ", HTTPS" else "", "", s.pingUrl == u) { Repo.settings { it.copy(pingUrl = u) } } } }.toTypedArray())
     Head("Заодно")
