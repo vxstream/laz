@@ -3,8 +3,9 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.input.key.Key
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import app.laz.data.AppData
@@ -59,10 +60,11 @@ class TvFocus {
                 App({}, {}, {}, { _, _ -> })
             }
         }
+        fun tab(label: String) = rule.onNode(hasText(label) and hasClickAction())
         rule.waitForIdle()
-        rule.onNodeWithText("Главная").assertIsFocused()
-        rule.onNodeWithText("Главная").performKeyInput { pressKey(Key.DirectionDown) }
+        tab("Главная").assertIsFocused()
+        tab("Главная").performKeyInput { pressKey(Key.DirectionDown) }
         rule.waitForIdle()
-        rule.onNodeWithText("Серверы").assertIsFocused()
+        tab("Серверы").assertIsFocused()
     }
 }

@@ -31,5 +31,9 @@ if [ "${ROBOLECTRIC_OFFLINE:-true}" != false ]; then
 fi
 SHOTS=${1:-} java -Xmx1100m -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Dstdout.encoding=UTF-8 -Djava.io.tmpdir=/var/tmp/gotmp -Drobolectric.pixelCopyRenderMode=hardware "${ROBO_PROPS[@]}" --add-opens java.base/java.lang=ALL-UNNAMED --add-opens java.base/java.util=ALL-UNNAMED --add-opens java.base/java.io=ALL-UNNAMED --add-opens java.base/java.net=ALL-UNNAMED -cp "$R/cfg:$R/kt:$CP:$T/platform/android.jar" org.junit.runner.JUnitCore "${T_CLASS:-Shots}" > "$R/test.log" 2>&1
 status=$?
-grep -vE "ImeTracker|InsetsController|enableOnBack|LifecycleMonitor|WindowOnBack|OverlayConfig|^\s+at (org.junit|java.base|jdk\.|org.robolectric)" "$R/test.log" | head -${LINES_MAX:-40}
+if [ "$status" -ne 0 ]; then
+  grep -E -A35 -B8 'AssertionError|FAILURES!!!|Tests run:|Caused by:|^e: ' "$R/test.log" | head -300
+else
+  grep -vE "ImeTracker|InsetsController|enableOnBack|LifecycleMonitor|WindowOnBack|OverlayConfig|^\s+at (org.junit|java.base|jdk\.|org.robolectric)" "$R/test.log" | head -${LINES_MAX:-40}
+fi
 exit $status
