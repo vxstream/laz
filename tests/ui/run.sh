@@ -2,7 +2,7 @@
 # Скриншоты экранов: ./run.sh [имя,имя]. ROBOLECTRIC_OFFLINE=false позволяет скачать SDK в CI.
 set -u
 W=/var/tmp/w/apk; R=/var/tmp/w/rob; T=/var/tmp/tc; export PATH=$T/jdk/bin:$PATH; L=$T/kotlinc/lib; D=$(cd "$(dirname "$0")" && pwd); ROOT=$(cd "$D/../.." && pwd)
-mkdir -p "$R/cp" "$R/out" "$R/cfg/com/android/tools" "${ROBOLECTRIC_DEPENDENCY_DIR:-$R/sdk}"
+mkdir -p "$R/cp" "$R/out" "$R/cfg/com/android/tools" "${ROBOLECTRIC_DEPENDENCY_DIR:-$R/sdk}" /var/tmp/gotmp
 if [ ! -f "$R/cp.ok" ]; then
   : > "$R/robo.txt"
   for f in $(cat "$T/robo/files.txt"); do
