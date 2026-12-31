@@ -48,7 +48,7 @@ private val SORTS = listOf("Как в подписке", "Сначала быс�
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 @Composable fun Servers(d: AppData, pings: Map<String, Ping>, act: Actions) {
-    val s = d.settings; val busy by Repo.busy.collectAsState(); val tap = rememberTap(); val c = MaterialTheme.colorScheme
+    val s = d.settings; val busy by Repo.busy.collectAsState(); val tap = rememberTap(); val c = MaterialTheme.colorScheme; val tv = LocalTv.current
     var q by rememberSaveable { mutableStateOf("") }; var find by rememberSaveable { mutableStateOf(false) }
     var fab by remember { mutableStateOf(false) }; var sheet by remember { mutableStateOf<String?>(null) }; var gsheet by remember { mutableStateOf<String?>(null) }
     val list = rememberLazyListState()
@@ -77,7 +77,7 @@ private val SORTS = listOf("Как в подписке", "Сначала быс�
                         IconButton({ find = true }, shapes = IconButtonDefaults.shapes()) { Ic(Ico.Search, "Поиск") }
                         var menu by remember { mutableStateOf(false) }
                         Box { IconButton({ menu = true }, shapes = IconButtonDefaults.shapes()) { Ic(Ico.Sort, "Порядок") }
-                            DropdownMenu(menu, { menu = false }, shape = MaterialTheme.shapes.medium) { SORTS.forEachIndexed { i, t -> DropdownMenuItem({ Text(t) }, { Repo.settings { it.copy(sort = i) }; menu = false }, trailingIcon = { if (s.sort == i) Ic(Ico.Check, size = 20.dp) }) } } }
+                            DropdownMenu(menu, { menu = false }, shape = MaterialTheme.shapes.medium) { SORTS.forEachIndexed { i, t -> DropdownMenuItem({ Text(t) }, { Repo.settings { it.copy(sort = i) }; menu = false }, modifier = Modifier.tvFocusRing(), trailingIcon = { if (s.sort == i) Ic(Ico.Check, size = 20.dp) }) } } }
                         PingAll(testing.isNotEmpty()) { if (it) Repo.stopPing() else { tap(HapticFeedbackType.ContextClick); Repo.pingAll() } }
                     }
                 }
@@ -120,7 +120,8 @@ private val SORTS = listOf("Как в подписке", "Сначала быс�
             Icon(Ico.Add, if (fab) "Закрыть" else "Добавить сервер", Modifier.rotate(checkedProgress * 135f).size(28.dp), tint = lerp(c.onPrimaryContainer, c.onPrimary, checkedProgress.coerceIn(0f, 1f)))
         } }, Modifier.align(Alignment.BottomEnd)) {
             FloatingActionButtonMenuItem({ fab = false; act.paste() }, { Text("Из буфера") }, { Ic(Ico.ContentPaste) })
-            FloatingActionButtonMenuItem({ fab = false; act.scan() }, { Text("QR-код") }, { Ic(Ico.QrCodeScanner) })
+            // На TV камеры нет — пункт QR скрыт
+            if (!tv) FloatingActionButtonMenuItem({ fab = false; act.scan() }, { Text("QR-код") }, { Ic(Ico.QrCodeScanner) })
             FloatingActionButtonMenuItem({ fab = false; act.manual() }, { Text("Вручную") }, { Ic(Ico.Edit) })
         }
     }
@@ -136,7 +137,7 @@ val CircleShapeBig = RoundedCornerShape(28.dp)
     val cardSize = size.coerceIn(0, 2)
     SegmentedListItem(
         selected = sel, onClick = onClick, shapes = ListItemDefaults.segmentedShapes(i, n),
-        modifier = m.fillMaxWidth().heightIn(min = when (cardSize) { 0 -> 52.dp; 2 -> 92.dp; else -> 68.dp }),
+        modifier = m.tvFocusRing().fillMaxWidth().heightIn(min = when (cardSize) { 0 -> 52.dp; 2 -> 92.dp; else -> 68.dp }),
         onLongClick = onLong, onLongClickLabel = "Действия",
         colors = ListItemDefaults.segmentedColors(containerColor = c.surfaceContainer, selectedContainerColor = c.secondaryContainer),
         leadingContent = { Flag(iso(sv, p, source), 42.dp, sel, extras = Countries.emojis(sv.name)) },
@@ -168,7 +169,7 @@ val CircleShapeBig = RoundedCornerShape(28.dp)
     val ok = all.count { pings[it.id]?.state == Ping.OK }; val seen = all.count { pings[it.id]?.state.let { x -> x == Ping.OK || x == Ping.DEAD } }
     Column(m.fillMaxWidth().padding(bottom = 6.dp)) {
         Box(Modifier.fillMaxWidth()) {
-            Row(Modifier.fillMaxWidth().padding(end = if (featured) 24.dp else 0.dp).clip(MaterialTheme.shapes.medium).clickable { Repo.patchGroup(g.id) { it.copy(collapsed = !it.collapsed) } }.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(end = if (featured) 24.dp else 0.dp).tvFocusRing().clip(MaterialTheme.shapes.medium).clickable { Repo.patchGroup(g.id) { it.copy(collapsed = !it.collapsed) } }.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 val rot by animateFloatAsState(if (g.collapsed) -90f else 0f, spring(.5f, 300f), label = "rot")
                 Ic(Ico.ExpandMore, if (g.collapsed) "Развернуть" else "Свернуть", Modifier.rotate(rot), tint = c.onSurfaceVariant); Spacer(Modifier.width(8.dp))
                 if (g.logo.isNotEmpty()) {
@@ -208,7 +209,7 @@ fun expireText(sec: Long): String { val left = sec * 1000 - System.currentTimeMi
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable fun Rows(vararg r: Triple<androidx.compose.ui.graphics.vector.ImageVector, String, () -> Unit>?, danger: String = "") = Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
     val l = r.filterNotNull(); val c = MaterialTheme.colorScheme
-    l.forEachIndexed { i, (ic, t, f) -> SegmentedListItem(onClick = f, shapes = ListItemDefaults.segmentedShapes(i, l.size), colors = ListItemDefaults.segmentedColors(containerColor = c.surfaceContainerHigh), leadingContent = { Ic(ic, tint = if (t == danger) c.error else c.onSurfaceVariant) }) { Text(t, color = if (t == danger) c.error else c.onSurface) } }
+    l.forEachIndexed { i, (ic, t, f) -> SegmentedListItem(onClick = f, modifier = Modifier.tvFocusRing(), shapes = ListItemDefaults.segmentedShapes(i, l.size), colors = ListItemDefaults.segmentedColors(containerColor = c.surfaceContainerHigh), leadingContent = { Ic(ic, tint = if (t == danger) c.error else c.onSurfaceVariant) }) { Text(t, color = if (t == danger) c.error else c.onSurface) } }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

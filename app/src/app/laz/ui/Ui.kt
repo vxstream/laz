@@ -129,7 +129,7 @@ private val FLAG_SHAPES by lazy { with(MaterialShapes) { listOf(Cookie7Sided, Co
     val b by animateColorAsState(bg, label = "b"); val f by animateColorAsState(fg, label = "f")
     val r by animateDpAsState(if (p.state == Ping.TEST) 18.dp else 12.dp, MaterialTheme.motionScheme.fastSpatialSpec(), label = "r")
     Box(
-        m.clip(RoundedCornerShape(r)).background(b).clickable(onClickLabel = "Проверить", onClick = onClick).heightIn(min = 36.dp).widthIn(min = 52.dp).padding(horizontal = 10.dp)
+        m.tvFocusRing().clip(RoundedCornerShape(r)).background(b).clickable(onClickLabel = "Проверить", onClick = onClick).heightIn(min = 36.dp).widthIn(min = 52.dp).padding(horizontal = 10.dp)
             .semantics { contentDescription = when (p.state) { Ping.OK -> "Пинг $ms мс"; Ping.DEAD -> "Не отвечает"; Ping.TEST -> "Проверяется"; else -> "Проверить пинг" } },
         Alignment.Center,
     ) {

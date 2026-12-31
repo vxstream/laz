@@ -15,6 +15,8 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import app.laz.R
 import app.laz.data.Settings
+import app.laz.ui.LocalTv
+import app.laz.ui.rememberTv
 import com.materialkolor.dynamiccolor.ColorSpec.SpecVersion
 import com.materialkolor.dynamiccolor.DynamicScheme
 import com.materialkolor.dynamiccolor.DynamicScheme.Platform
@@ -147,9 +149,10 @@ val LocalDark = staticCompositionLocalOf { false }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable fun LazTheme(s: Settings, dark: Boolean = isDark(s), content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalCalm provides s.calm, LocalDark provides dark) {
+    val tv = rememberTv()
+    CompositionLocalProvider(LocalCalm provides s.calm, LocalDark provides dark, LocalTv provides tv) {
         MaterialExpressiveTheme(
-            colorScheme = rememberScheme(s, dark), typography = remember(s.fontScale) { LazType.scaled(s.fontScale.coerceIn(.8f, 1.2f)) },
+            colorScheme = rememberScheme(s, dark), typography = remember(s.fontScale, tv) { LazType.scaled((s.fontScale * if (tv) 1.2f else 1f).coerceIn(.8f, 1.45f)) },
             motionScheme = if (s.calm) MotionScheme.standard() else MotionScheme.expressive(),
             shapes = Shapes(small = RoundedCornerShape(12.dp), medium = RoundedCornerShape(20.dp), large = RoundedCornerShape(28.dp), extraLarge = RoundedCornerShape(36.dp)),
             content = content,

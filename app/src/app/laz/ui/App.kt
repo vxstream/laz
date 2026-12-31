@@ -14,6 +14,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -89,10 +91,16 @@ private class Tab(val title: String, val icon: ImageVector, val fill: ImageVecto
     val tabs = remember { listOf(Tab("Главная", Ico.Home, Ico.HomeFill), Tab("Серверы", Ico.Dns, Ico.DnsFill), Tab("Настройки", Ico.Settings, Ico.SettingsFill)) }
     fun go(i: Int) { page = null; sc.launch { pager.animateScrollToPage(i, animationSpec = spring(.82f, 320f)) } }
 
+    val tv = LocalTv.current
+    val navFocus = remember { FocusRequester() }
+    LaunchedEffect(tv) { if (tv) runCatching { navFocus.requestFocus() } }
+    // На TV вкладки переключаются через левую рейку (фокус пульта). Глобальный перехват Left/Right убран:
+    // он ломал слайдеры, поля ввода и списки, где Left/Right нужны для навигации внутри экрана.
     BoxWithConstraints(Modifier.fillMaxSize().background(c.surface)) {
-        val rail = maxWidth > 640.dp
-        Row(Modifier.fillMaxSize()) {
-            if (rail) WideNavigationRail(Modifier.fillMaxHeight()) { tabs.forEachIndexed { i, t -> WideNavigationRailItem(pager.targetPage == i, { tap(HapticFeedbackType.ContextClick); go(i) }, { NavIcon(t, pager.targetPage == i) }, { Text(t.title) }, railExpanded = false) } }
+        val rail = maxWidth > 640.dp || tv
+        // запас под overscan телевизора, чтобы крайние элементы не обрезались
+        Row(Modifier.fillMaxSize().then(if (tv) Modifier.padding(start = 28.dp, top = 16.dp, end = 28.dp, bottom = 16.dp) else Modifier)) {
+            if (rail) WideNavigationRail(Modifier.fillMaxHeight()) { tabs.forEachIndexed { i, t -> WideNavigationRailItem(pager.targetPage == i, { tap(HapticFeedbackType.ContextClick); go(i) }, { NavIcon(t, pager.targetPage == i) }, { Text(t.title) }, railExpanded = false, modifier = (if (i == 0) Modifier.focusRequester(navFocus) else Modifier).tvFocusRing()) } }
             Column(Modifier.weight(1f)) {
                 Box(Modifier.weight(1f)) {
                     HorizontalPager(pager, Modifier.fillMaxSize(), beyondViewportPageCount = 1, userScrollEnabled = page == null) { i ->
@@ -134,15 +142,16 @@ private class Tab(val title: String, val icon: ImageVector, val fill: ImageVecto
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable private fun ManualSheet(close: () -> Unit, scan: () -> Unit) {
-    var t by remember { mutableStateOf("") }; val c = MaterialTheme.colorScheme
+    var t by remember { mutableStateOf("") }; val c = MaterialTheme.colorScheme; val tv = LocalTv.current
     val r = remember(t) { if (t.isBlank()) null else Sub.classify(t) }
     Sheet(close) {
         Text("Добавить", style = MaterialTheme.typography.headlineSmall); Spacer(Modifier.height(12.dp))
         OutlinedTextField(t, { t = it }, Modifier.fillMaxWidth(), minLines = 3, maxLines = 8, shape = MaterialTheme.shapes.medium, placeholder = { Text("Ссылка на подписку или серверы, по одному в строке") })
         AnimatedContent(when (r) { null -> ""; is Sub.Import.Url -> "Подписка ${r.name}"; is Sub.Import.Servers -> if (r.list.size == 1) "${r.list[0].kind()}: ${Countries.stripFlag(r.list[0].name)}" else "${r.list.size} ${Repo.plural(r.list.size, "сервер", "сервера", "серверов")}" + if (r.skipped > 0) ", не поддерживается: ${r.skipped}" else ""; is Sub.Import.Routing -> "Маршруты «${r.routing.Name}»"; is Sub.Import.Bad -> r.why }, Modifier.padding(horizontal = 4.dp, vertical = 10.dp), label = "rec") { Text(it, style = MaterialTheme.typography.bodyMedium, color = if (r is Sub.Import.Bad) c.error else c.primary, maxLines = 3, overflow = TextOverflow.Ellipsis) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button({ if (Repo.import(t)) close() }, ButtonDefaults.shapes(), Modifier.weight(1f).height(56.dp), enabled = r != null && r !is Sub.Import.Bad) { Text("Добавить") }
-            FilledTonalIconButton({ close(); scan() }, IconButtonDefaults.shapes(), Modifier.size(56.dp)) { Ic(Ico.QrCodeScanner, "Сканировать QR-код") }
+            Button({ if (Repo.import(t)) close() }, ButtonDefaults.shapes(), Modifier.weight(1f).tvFocusRing().height(56.dp), enabled = r != null && r !is Sub.Import.Bad) { Text("Добавить") }
+            // На TV камеры нет — кнопка QR скрыта, остаётся ввод с клавиатуры
+            if (!tv) FilledTonalIconButton({ close(); scan() }, IconButtonDefaults.shapes(), Modifier.size(56.dp)) { Ic(Ico.QrCodeScanner, "Сканировать QR-код") }
         }
     }
 }

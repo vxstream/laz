@@ -66,7 +66,7 @@ enum class Page(val title: String) { Look("Оформление"), Apps("При�
         Text("Настройки", Modifier.padding(top = 14.dp, bottom = 18.dp, start = 4.dp), style = MaterialTheme.typography.headlineMedium)
         for (g in listOf(g1, g2, g3)) {
             Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
-                g.forEachIndexed { i, e -> SegmentedListItem(onClick = { open(e.p) }, shapes = ListItemDefaults.segmentedShapes(i, g.size), colors = ListItemDefaults.segmentedColors(containerColor = c.surfaceContainer),
+                g.forEachIndexed { i, e -> SegmentedListItem(onClick = { open(e.p) }, modifier = Modifier.tvFocusRing(), shapes = ListItemDefaults.segmentedShapes(i, g.size), colors = ListItemDefaults.segmentedColors(containerColor = c.surfaceContainer),
                     leadingContent = { Blob(e.i, e.sh, e.bg, e.fg, 46.dp) }, supportingContent = { Text(e.sub, style = MaterialTheme.typography.bodyMedium) }) { Text(e.p.title, style = MaterialTheme.typography.titleMedium) } }
             }
             Spacer(Modifier.height(16.dp))
@@ -78,7 +78,7 @@ enum class Page(val title: String) { Look("Оформление"), Apps("При�
     // focusable: первый фокус достаётся шапке, а не полю ввода, и клавиатура не выскакивает
     Column(Modifier.fillMaxSize().focusable()) {
         Row(Modifier.fillMaxWidth().padding(top = 8.dp, start = 4.dp, end = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(back, shapes = IconButtonDefaults.shapes()) { Ic(Ico.ArrowBack, "Назад") }
+            IconButton(back, modifier = Modifier.tvFocusRing(), shapes = IconButtonDefaults.shapes()) { Ic(Ico.ArrowBack, "Назад") }
             Text(p.title, Modifier.padding(start = 4.dp), style = MaterialTheme.typography.headlineSmall)
         }
         when (p) { Page.Look -> LookPage(d.settings); Page.Apps -> AppsPage(d); Page.Routes -> RoutesPage(d); Page.Net -> NetPage(d.settings); Page.Ping -> PingPage(d.settings); Page.Subs -> SubsPage(d); Page.Log -> LogPage(); Page.About -> AboutPage() }
@@ -92,7 +92,7 @@ enum class Page(val title: String) { Look("Оформление"), Apps("При�
 @Composable private fun Pack(vararg rows: (@Composable (ListItemShapes) -> Unit)?) = Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) { val r = rows.filterNotNull(); r.forEachIndexed { i, f -> f(ListItemDefaults.segmentedShapes(i, r.size)) } }
 @Composable private fun Sw(sh: ListItemShapes, t: String, sub: String = "", on: Boolean, set: (Boolean) -> Unit) {
     val tap = rememberTap(); val go = { v: Boolean -> tap(if (v) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff); set(v) }
-    SegmentedListItem(onClick = { go(!on) }, shapes = sh, verticalAlignment = Alignment.CenterVertically, colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    SegmentedListItem(onClick = { go(!on) }, modifier = Modifier.tvFocusRing(), shapes = sh, verticalAlignment = Alignment.CenterVertically, colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
         supportingContent = if (sub.isEmpty()) null else { { Text(sub, style = MaterialTheme.typography.bodySmall) } },
         trailingContent = { Switch(on, go, thumbContent = { AnimatedContent(on, transitionSpec = { scaleIn(spring(.5f, 500f)) togetherWith scaleOut() }, label = "th") { Ic(if (it) Ico.Check else Ico.Close, size = 16.dp) } }) }) { Text(t, style = MaterialTheme.typography.titleMedium) }
 }
@@ -101,7 +101,7 @@ enum class Page(val title: String) { Look("Оформление"), Apps("При�
     val tap = rememberTap()
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
         items.forEachIndexed { i, (v, t) ->
-            ToggleButton(v == cur, { tap(HapticFeedbackType.SegmentTick); set(v) }, Modifier.weight(1f).heightIn(min = 52.dp), contentPadding = PaddingValues(horizontal = 8.dp),
+            ToggleButton(v == cur, { tap(HapticFeedbackType.SegmentTick); set(v) }, Modifier.weight(1f).tvFocusRing().heightIn(min = 52.dp), contentPadding = PaddingValues(horizontal = 8.dp),
                 shapes = when (i) { 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes(); items.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes(); else -> ButtonGroupDefaults.connectedMiddleButtonShapes() }) {
                 if (icons != null) { Ic(icons[i], size = 18.dp); Spacer(Modifier.width(6.dp)) }
                 Text(t, style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
@@ -110,7 +110,7 @@ enum class Page(val title: String) { Look("Оформление"), Apps("При�
     }
 }
 @Composable private fun Pick(sh: ListItemShapes, t: String, sub: String, on: Boolean, set: () -> Unit) { val tap = rememberTap()
-    SegmentedListItem(selected = on, onClick = { tap(HapticFeedbackType.SegmentTick); set() }, shapes = sh, colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainer, selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer),
+    SegmentedListItem(selected = on, onClick = { tap(HapticFeedbackType.SegmentTick); set() }, modifier = Modifier.tvFocusRing(), shapes = sh, colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainer, selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer),
         leadingContent = { RadioButton(on, null) }, supportingContent = if (sub.isEmpty()) null else { { Text(sub, style = MaterialTheme.typography.bodySmall) } }) { Text(t, style = MaterialTheme.typography.titleMedium) } }
 @Composable private fun Field(t: String, v: String, hint: String = "", num: Boolean = false, m: Modifier = Modifier, set: (String) -> Unit) {
     var x by remember(v) { mutableStateOf(v) }
@@ -121,7 +121,7 @@ enum class Page(val title: String) { Look("Оформление"), Apps("При�
 }
 @Composable private fun Sld(t: String, v: Float, range: ClosedFloatingPointRange<Float>, steps: Int, label: (Float) -> String, set: (Float) -> Unit) {
     var x by remember(v) { mutableFloatStateOf(v) }; val tap = rememberTap()
-    Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 18.dp, vertical = 12.dp)) {
+    Column(Modifier.fillMaxWidth().tvFocusRing().clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 18.dp, vertical = 12.dp)) {
         Row { Text(t, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium); Text(label(x), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary) }
         Slider(x, { if (steps > 0 && it != x) tap(HapticFeedbackType.SegmentFrequentTick); x = it }, valueRange = range, steps = steps, onValueChangeFinished = { set(x) })
     }

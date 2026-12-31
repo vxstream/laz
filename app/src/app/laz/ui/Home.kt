@@ -119,15 +119,16 @@ import kotlin.math.log10
 }
 
 @Composable private fun Empty(act: Actions) {
-    val c = MaterialTheme.colorScheme
+    val c = MaterialTheme.colorScheme; val tv = LocalTv.current
     Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraLarge).background(c.surfaceContainer).padding(20.dp), Arrangement.spacedBy(8.dp)) {
         Text("Добавьте подписку", style = MaterialTheme.typography.titleLarge)
         Text("Скопируйте ссылку от своего провайдера: подойдёт подписка, VLESS, Hysteria 2, Trojan, VMess или Shadowsocks.", style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
         Spacer(Modifier.height(4.dp))
-        Button(act.paste, ButtonDefaults.shapes(), Modifier.fillMaxWidth().height(56.dp)) { Ic(Ico.ContentPaste, size = 20.dp); Spacer(Modifier.width(10.dp)); Text("Вставить из буфера") }
+        Button(act.paste, ButtonDefaults.shapes(), Modifier.fillMaxWidth().tvFocusRing().height(56.dp)) { Ic(Ico.ContentPaste, size = 20.dp); Spacer(Modifier.width(10.dp)); Text("Вставить из буфера") }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilledTonalButton(act.scan, ButtonDefaults.shapes(), Modifier.weight(1f).height(56.dp)) { Ic(Ico.QrCodeScanner, size = 20.dp); Spacer(Modifier.width(8.dp)); Text("QR-код") }
-            FilledTonalButton(act.manual, ButtonDefaults.shapes(), Modifier.weight(1f).height(56.dp)) { Ic(Ico.Link, size = 20.dp); Spacer(Modifier.width(8.dp)); Text("Вручную") }
+            // На TV камеры нет — QR скрыт, остаётся ручной ввод
+            if (!tv) FilledTonalButton(act.scan, ButtonDefaults.shapes(), Modifier.weight(1f).tvFocusRing().height(56.dp)) { Ic(Ico.QrCodeScanner, size = 20.dp); Spacer(Modifier.width(8.dp)); Text("QR-код") }
+            FilledTonalButton(act.manual, ButtonDefaults.shapes(), Modifier.weight(1f).tvFocusRing().height(56.dp)) { Ic(Ico.Link, size = 20.dp); Spacer(Modifier.width(8.dp)); Text("Вручную") }
         }
     }
 }
@@ -136,7 +137,7 @@ import kotlin.math.log10
     val c = MaterialTheme.colorScheme
     AnimatedContent(sv.id, transitionSpec = { (slideInVertically(spring(.65f, 300f)) { it / 3 } + fadeIn()) togetherWith (slideOutVertically { -it / 3 } + fadeOut(tween(120))) }, label = "srv") { id ->
         if (id != sv.id) return@AnimatedContent Spacer(Modifier.height(76.dp))
-        Surface(onClick, Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge, color = c.surfaceContainer) {
+        Surface(onClick, Modifier.fillMaxWidth().tvFocusRing(), shape = MaterialTheme.shapes.extraLarge, color = c.surfaceContainer) {
             Row(Modifier.padding(start = 16.dp, end = 14.dp, top = 14.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Flag(iso(sv, p, source), 48.dp, extras = Countries.emojis(sv.name)); Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
@@ -234,7 +235,7 @@ private val FAMOUS = listOf("com.vkontakte.android", "com.avito.android", "ru.oz
             PingAll(list.any { pings[it.id]?.state == Ping.TEST }) { if (it) Repo.stopPing() else Repo.ping(list.map { s -> s.id }) }
         }
         val best = Repo.best(g)
-        if (best != null && best.id != d.current?.id) FilledTonalButton({ act.choose(best); close() }, ButtonDefaults.shapes(), Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(52.dp)) { Ic(Ico.Bolt, size = 20.dp); Spacer(Modifier.width(8.dp)); Text("Самый быстрый: ${Countries.stripFlag(best.name)}", maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        if (best != null && best.id != d.current?.id) FilledTonalButton({ act.choose(best); close() }, ButtonDefaults.shapes(), Modifier.padding(horizontal = 16.dp).fillMaxWidth().tvFocusRing().height(52.dp)) { Ic(Ico.Bolt, size = 20.dp); Spacer(Modifier.width(8.dp)); Text("Самый быстрый: ${Countries.stripFlag(best.name)}", maxLines = 1, overflow = TextOverflow.Ellipsis) }
         androidx.compose.foundation.lazy.LazyColumn(Modifier.padding(horizontal = 16.dp), contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
             items(list.size, { list[it].id }) { i -> ServerRow(list[i], pings[list[i].id] ?: Ping(), list[i].id == d.current?.id, i, list.size, d.settings.pingFull, Modifier.animateItem(), { act.choose(list[i]); close() }, {}, d.settings.flagSource, d.settings.serverSize) }
         }
