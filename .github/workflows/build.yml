@@ -65,9 +65,19 @@ jobs:
         env:
           ROBOLECTRIC_OFFLINE: 'false'
         run: |
-          python3 tools/resolve.py tools/test-deps.txt /var/tmp/tc/robo
-          T_CLASS=TvFocus tests/ui/run.sh
-          tests/ui/run.sh tv-home,tv-servers,tv-settings
+          tv_step() {
+            local log=/tmp/tv-ux-last.log status
+            set +e
+            "$@" >"$log" 2>&1
+            status=$?
+            set -e
+            grep -Ei '(^e: |error:|exception|assertion|failures|failed|unable|not found|noclassdef|could not)' "$log" | head -100 | while IFS= read -r line; do printf '::error::%s\n' "$line"; done || true
+            cat "$log"
+            return "$status"
+          }
+          tv_step python3 tools/resolve.py tools/test-deps.txt /var/tmp/tc/robo
+          tv_step env T_CLASS=TvFocus tests/ui/run.sh
+          tv_step tests/ui/run.sh tv-home,tv-servers,tv-settings
           test -s /var/tmp/w/rob/out/tv-home.png
           test -s /var/tmp/w/rob/out/tv-servers.png
           test -s /var/tmp/w/rob/out/tv-settings.png
