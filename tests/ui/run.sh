@@ -18,7 +18,7 @@ fi
 printf "android_merged_manifest=$W/AndroidManifest.xml\nandroid_resource_apk=$W/base.apk\nandroid_merged_assets=$ROOT/app/assets\nandroid_custom_package=app.laz\n" > "$R/cfg/com/android/tools/test_config.properties"
 CP=$W/cls:$W/rcls:$(paste -sd: "$W/cp.txt"):$(paste -sd: "$R/robo.txt")
 
-if [ "$D/Shots.kt" -nt "$R/k.ok" ] || [ "$D/E2E.kt" -nt "$R/k.ok" ] || [ "$W/cls" -nt "$R/k.ok" ]; then
+if [ "$D/Shots.kt" -nt "$R/k.ok" ] || [ "$D/E2E.kt" -nt "$R/k.ok" ] || [ "$D/TvFocus.kt" -nt "$R/k.ok" ] || [ "$W/cls" -nt "$R/k.ok" ]; then
   rm -rf "$R/kt"
   if ! java -Xmx900m -cp "$L/kotlin-compiler.jar:$L/kotlin-stdlib.jar:$L/kotlin-script-runtime.jar:$L/kotlin-reflect.jar:$L/kotlinx-coroutines-core-jvm.jar:$L/annotations-13.0.jar" org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -kotlin-home "$T/kotlinc" -no-stdlib -no-reflect -jvm-target 17 -nowarn -Xplugin="$L/compose-compiler-plugin.jar" -cp "$CP:$T/platform/android.jar" -d "$R/kt" "$D"/*.kt > "$R/kotlin.log" 2>&1; then
     cat "$R/kotlin.log"; exit 1

@@ -84,7 +84,15 @@ private val SORTS = listOf("Как в подписке", "Сначала быс�
                             IconButton({ menu = true }, modifier = Modifier.tvFocusRing(), shapes = IconButtonDefaults.shapes()) { Ic(Ico.Sort, "Порядок") }
                             if (tv) {
                                 if (menu) TvDialog({ menu = false }) {
-                                    Rows(*SORTS.mapIndexed { i, t -> Triple(if (s.sort == i) Ico.Check else Ico.Sort, t, { Repo.settings { it.copy(sort = i) }; menu = false }) }.toTypedArray())
+                                    SORTS.forEachIndexed { i, t ->
+                                        SegmentedListItem(
+                                            onClick = { Repo.settings { it.copy(sort = i) }; menu = false },
+                                            modifier = Modifier.tvFocusRing(),
+                                            shapes = ListItemDefaults.segmentedShapes(i, SORTS.size),
+                                            colors = ListItemDefaults.segmentedColors(containerColor = c.surfaceContainerHigh),
+                                            trailingContent = { if (s.sort == i) Ic(Ico.Check, size = 20.dp) },
+                                        ) { Text(t) }
+                                    }
                                 }
                             } else {
                                 DropdownMenu(menu, { menu = false }, shape = MaterialTheme.shapes.medium) { SORTS.forEachIndexed { i, t -> DropdownMenuItem({ Text(t) }, { Repo.settings { it.copy(sort = i) }; menu = false }, modifier = Modifier.tvFocusRing(), trailingIcon = { if (s.sort == i) Ic(Ico.Check, size = 20.dp) }) } } }

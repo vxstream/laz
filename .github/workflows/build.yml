@@ -47,7 +47,13 @@ jobs:
           printf '%s' "$KEY_PASS_B64" | base64 -d > keys/pass
 
       - name: APK
-        run: ./build.sh
+        run: |
+          set +e
+          ./build.sh > /tmp/laz-build.log 2>&1
+          status=$?
+          grep -E '(^e: |error:|ERROR|Exception|FAILURE|Could not|Unresolved|Type mismatch)' /tmp/laz-build.log | head -100 | while IFS= read -r line; do printf '::error::%s\n' "$line"; done
+          tail -40 /tmp/laz-build.log
+          exit $status
 
       - uses: actions/upload-artifact@v4
         with:
@@ -60,6 +66,7 @@ jobs:
           ROBOLECTRIC_OFFLINE: 'false'
         run: |
           python3 tools/resolve.py tools/test-deps.txt /var/tmp/tc/robo
+          T_CLASS=TvFocus tests/ui/run.sh tv-focus
           tests/ui/run.sh tv-home,tv-servers,tv-settings
           test -s /var/tmp/w/rob/out/tv-home.png
           test -s /var/tmp/w/rob/out/tv-servers.png

@@ -1,0 +1,55 @@
+import android.view.KeyEvent
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performKeyInput
+import app.laz.data.AppData
+import app.laz.data.Repo
+import app.laz.data.Settings
+import app.laz.data.Updates
+import app.laz.ui.App
+import app.laz.ui.LocalTvOverride
+import app.laz.vpn.Engine
+import app.laz.vpn.VpnState
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config as RC
+import org.robolectric.annotation.GraphicsMode
+
+/** Проверяет не только отрисовку, но и реальную навигацию Compose focus пультом. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@RC(sdk = [35], qualifiers = "ru-w1280dp-h720dp-xhdpi")
+class TvFocus {
+    @get:Rule val rule = createComposeRule()
+
+    @Suppress("UNCHECKED_CAST")
+    private fun <T> set(name: String, value: T) {
+        val field = Repo::class.java.getDeclaredField(name)
+        field.isAccessible = true
+        (field.get(Repo) as MutableStateFlow<T>).value = value
+    }
+
+    @Test fun remoteFocusMovesBetweenTabs() {
+        Repo.init(RuntimeEnvironment.getApplication(), "/var/tmp/tc/host/liblaz.so")
+        set("_data", AppData(settings = Settings(tourDone = true, calm = true)))
+        set("_pings", emptyMap())
+        Engine.state.value = VpnState()
+        Updates.dismiss()
+        rule.setContent {
+            CompositionLocalProvider(LocalTvOverride provides true) {
+                App({}, {}, {}, { _, _ -> })
+            }
+        }
+        rule.waitForIdle()
+        rule.onNodeWithText("Главная").assertIsFocused()
+        rule.onNodeWithText("Главная").performKeyInput { pressKey(KeyEvent.KEYCODE_DPAD_DOWN) }
+        rule.waitForIdle()
+        rule.onNodeWithText("Серверы").assertIsFocused()
+    }
+}

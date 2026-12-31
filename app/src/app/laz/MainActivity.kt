@@ -87,6 +87,7 @@ class MainActivity : ComponentActivity() {
         } else runCatching { Engine.start(this) }.onFailure {
             Repo.say(if (isTv(this)) "Android TV не разрешил запуск VPN" else "Не удалось запустить VPN")
         }
+        Unit
     }
 
     private fun choose(s: Server, connect: Boolean) {
@@ -109,5 +110,6 @@ class MainActivity : ComponentActivity() {
             return
         }
         runCatching { camera.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setPrompt("Наведите на QR-код").setBeepEnabled(false).setCaptureActivity(ScanActivity::class.java).setOrientationLocked(true)) }.onFailure { Repo.say("Камера недоступна") }
+        Unit
     }
 }
