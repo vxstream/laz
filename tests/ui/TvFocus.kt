@@ -1,9 +1,10 @@
-import android.view.KeyEvent
+import androidx.compose.ui.input.key.Key
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
 import app.laz.data.AppData
 import app.laz.data.Repo
 import app.laz.data.Settings
@@ -48,7 +49,7 @@ class TvFocus {
         }
         rule.waitForIdle()
         rule.onNodeWithText("Главная").assertIsFocused()
-        rule.onNodeWithText("Главная").performKeyInput { pressKey(KeyEvent.KEYCODE_DPAD_DOWN) }
+        rule.onNodeWithText("Главная").performKeyInput { pressKey(Key.DirectionDown) }
         rule.waitForIdle()
         rule.onNodeWithText("Серверы").assertIsFocused()
     }
