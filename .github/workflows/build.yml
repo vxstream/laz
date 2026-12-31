@@ -72,6 +72,9 @@ jobs:
             status=$?
             set -e
             grep -Ei '(^e: |error:|exception|assertion|failures|failed|unable|not found|noclassdef|could not)' "$log" | head -100 | while IFS= read -r line; do printf '::error::%s\n' "$line"; done || true
+            if [ "$status" -ne 0 ]; then
+              grep -E -A25 -B8 'AssertionError|FAILURES!!!|Tests run:|Caused by:' "$log" | head -300 | while IFS= read -r line; do printf '::error::TV LOG: %s\n' "$line"; done || true
+            fi
             cat "$log"
             return "$status"
           }
