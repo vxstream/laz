@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import app.laz.data.AppData
+import app.laz.data.Ping
 import app.laz.data.Repo
 import app.laz.data.Settings
 import app.laz.data.Updates
@@ -50,7 +51,7 @@ class TvFocus {
     @Test fun remoteFocusMovesBetweenTabs() {
         Repo.init(RuntimeEnvironment.getApplication(), "/var/tmp/tc/host/liblaz.so")
         set("_data", AppData(settings = Settings(tourDone = true, calm = true)))
-        set("_pings", emptyMap())
+        set("_pings", emptyMap<String, Ping>())
         Engine.state.value = VpnState()
         Updates.dismiss()
         rule.setContent {
