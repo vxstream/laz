@@ -129,7 +129,7 @@ private val FLAG_SHAPES by lazy { with(MaterialShapes) { listOf(Cookie7Sided, Co
     val b by animateColorAsState(bg, label = "b"); val f by animateColorAsState(fg, label = "f")
     val r by animateDpAsState(if (p.state == Ping.TEST) 18.dp else 12.dp, MaterialTheme.motionScheme.fastSpatialSpec(), label = "r")
     Box(
-        m.tvFocusRing().clip(RoundedCornerShape(r)).background(b).clickable(onClickLabel = "Проверить", onClick = onClick).heightIn(min = 36.dp).widthIn(min = 52.dp).padding(horizontal = 10.dp)
+        m.clip(RoundedCornerShape(r)).background(b).clickable(onClickLabel = "Проверить", onClick = onClick).tvFocusRing().heightIn(min = 36.dp).widthIn(min = 52.dp).padding(horizontal = 10.dp)
             .semantics { contentDescription = when (p.state) { Ping.OK -> "Пинг $ms мс"; Ping.DEAD -> "Не отвечает"; Ping.TEST -> "Проверяется"; else -> "Проверить пинг" } },
         Alignment.Center,
     ) {
@@ -177,7 +177,7 @@ private val FLAG_SHAPES by lazy { with(MaterialShapes) { listOf(Cookie7Sided, Co
     Row(m.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(bg).padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) { Ic(icon, tint = fg, size = 20.dp); Spacer(Modifier.width(12.dp)) }
         Text(text, Modifier.weight(1f).padding(vertical = 4.dp), color = fg, style = MaterialTheme.typography.bodyMedium)
-        if (action.isNotEmpty()) TextButton(onAction, colors = ButtonDefaults.textButtonColors(contentColor = fg)) { Text(action) }
+        if (action.isNotEmpty()) TextButton(onAction, modifier = Modifier.tvFocusRing(), colors = ButtonDefaults.textButtonColors(contentColor = fg)) { Text(action) }
     }
 
 @Composable fun Dot(c: Color, s: Dp = 8.dp) = Box(Modifier.size(s).clip(CircleShape).background(c))

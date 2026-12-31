@@ -20,6 +20,7 @@ import app.laz.data.Repo
 import app.laz.data.Server
 import app.laz.data.Updates
 import app.laz.ui.App
+import app.laz.ui.isTv
 import app.laz.ui.theme.IconTheme
 import app.laz.ui.theme.isDark
 import app.laz.vpn.Engine
@@ -76,10 +77,17 @@ class MainActivity : ComponentActivity() {
         if (Engine.state.value.phase == Phase.Paused) return Engine.resume(this)
         if (Engine.active) return Engine.stop(this)
         if (Repo.data.value.servers.isEmpty()) return Repo.say("Сначала добавьте сервер или подписку")
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED && shouldAsk()) notify.launch(Manifest.permission.POST_NOTIFICATIONS) else go()
+        if (Build.VERSION.SDK_INT >= 33 && !isTv(this) && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED && shouldAsk()) notify.launch(Manifest.permission.POST_NOTIFICATIONS) else go()
     }
     private fun shouldAsk(): Boolean { val p = getSharedPreferences("ask", MODE_PRIVATE); if (p.getBoolean("n", false)) return false; p.edit().putBoolean("n", true).apply(); return true }
-    private fun go() { val i = Engine.permission(this); if (i != null) runCatching { vpn.launch(i) }.onFailure { Repo.say("На этом устройстве нет системного окна VPN") } else Engine.start(this) }
+    private fun go() {
+        val i = Engine.permission(this)
+        if (i != null) runCatching { vpn.launch(i) }.onFailure {
+            Repo.say(if (isTv(this)) "Android TV не открыл подтверждение VPN — проверьте системные настройки" else "На этом устройстве нет системного окна VPN")
+        } else runCatching { Engine.start(this) }.onFailure {
+            Repo.say(if (isTv(this)) "Android TV не разрешил запуск VPN" else "Не удалось запустить VPN")
+        }
+    }
 
     private fun choose(s: Server, connect: Boolean) {
         val same = Repo.data.value.current?.id == s.id
@@ -89,7 +97,17 @@ class MainActivity : ComponentActivity() {
 
     private fun paste() {
         val t = getSystemService(ClipboardManager::class.java).primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty()
+        if (t.isBlank() && isTv(this)) {
+            Repo.say("В буфере нет ссылки — выберите «Добавить вручную»")
+            return
+        }
         Repo.import(t)
     }
-    private fun scan() = runCatching { camera.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setPrompt("Наведите на QR-код").setBeepEnabled(false).setCaptureActivity(ScanActivity::class.java).setOrientationLocked(true)) }.onFailure { Repo.say("Камера недоступна") }.let { }
+    private fun scan() {
+        if (isTv(this)) {
+            Repo.say("QR-сканирование недоступно на Android TV — введите ссылку вручную")
+            return
+        }
+        runCatching { camera.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setPrompt("Наведите на QR-код").setBeepEnabled(false).setCaptureActivity(ScanActivity::class.java).setOrientationLocked(true)) }.onFailure { Repo.say("Камера недоступна") }
+    }
 }

@@ -193,7 +193,7 @@ private val FAMOUS = listOf("com.vkontakte.android", "com.avito.android", "ru.oz
         }.getOrDefault(emptyList()) }
     }
     val l = list ?: return
-    Surface(act.apps, Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge, color = c.surfaceContainer) {
+    Surface(act.apps, Modifier.fillMaxWidth().tvFocusRing(), shape = MaterialTheme.shapes.extraLarge, color = c.surfaceContainer) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(when (s.appsMode) { 0 -> "Все приложения через VPN"; 1 -> if (l.isEmpty()) "Все приложения через VPN" else "Мимо VPN: ${l.size} ${Repo.plural(l.size, "приложение", "приложения", "приложений")}"; else -> "Через VPN: ${l.size} ${Repo.plural(l.size, "приложение", "приложения", "приложений")}" }, style = MaterialTheme.typography.titleMedium)
@@ -228,7 +228,7 @@ private val FAMOUS = listOf("com.vkontakte.android", "com.avito.android", "ru.oz
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable private fun QuickPick(d: AppData, pings: Map<String, Ping>, close: () -> Unit, act: Actions) {
     val g = d.current?.group; val sheet = rememberModalBottomSheetState(true)
-    ModalBottomSheet(close, sheetState = sheet, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+    AdaptiveSheet(close, sheetState = sheet, containerColor = MaterialTheme.colorScheme.surfaceContainerLow, scrollContent = false) {
         val list = remember(d.servers, pings, g) { d.servers.filter { it.group == g }.sortedWith(compareBy({ !it.starred }, { pings[it.id]?.takeIf { p -> p.state != Ping.DEAD }?.rtt?.takeIf { r -> r > 0 } ?: if (pings[it.id]?.state == Ping.DEAD) 99999 else 9999 })) }
         Row(Modifier.padding(start = 24.dp, end = 16.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(d.group(g.orEmpty())?.title.orEmpty(), Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)

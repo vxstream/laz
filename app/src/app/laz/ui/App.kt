@@ -100,10 +100,10 @@ private class Tab(val title: String, val icon: ImageVector, val fill: ImageVecto
         val rail = maxWidth > 640.dp || tv
         // запас под overscan телевизора, чтобы крайние элементы не обрезались
         Row(Modifier.fillMaxSize().then(if (tv) Modifier.padding(start = 28.dp, top = 16.dp, end = 28.dp, bottom = 16.dp) else Modifier)) {
-            if (rail) WideNavigationRail(Modifier.fillMaxHeight()) { tabs.forEachIndexed { i, t -> WideNavigationRailItem(pager.targetPage == i, { tap(HapticFeedbackType.ContextClick); go(i) }, { NavIcon(t, pager.targetPage == i) }, { Text(t.title) }, railExpanded = false, modifier = (if (i == 0) Modifier.focusRequester(navFocus) else Modifier).tvFocusRing()) } }
+            if (rail) WideNavigationRail(Modifier.fillMaxHeight()) { tabs.forEachIndexed { i, t -> WideNavigationRailItem(pager.targetPage == i, { tap(HapticFeedbackType.ContextClick); go(i) }, { NavIcon(t, pager.targetPage == i) }, { Text(t.title) }, railExpanded = false, modifier = (if (i == 0) Modifier.focusRequester(navFocus) else Modifier).onGloballyPositioned { tour.map["tab$i"] = it.boundsInRoot() }.tvFocusRing()) } }
             Column(Modifier.weight(1f)) {
                 Box(Modifier.weight(1f)) {
-                    HorizontalPager(pager, Modifier.fillMaxSize(), beyondViewportPageCount = 1, userScrollEnabled = page == null) { i ->
+                    HorizontalPager(pager, Modifier.fillMaxSize(), beyondViewportPageCount = 1, userScrollEnabled = !tv && page == null) { i ->
                         Box(Modifier.fillMaxSize().graphicsLayer { val o = ((pager.currentPage - i) + pager.currentPageOffsetFraction).absoluteValue.coerceIn(0f, 1f); alpha = 1 - o * .5f; scaleX = 1 - o * .06f; scaleY = scaleX }.statusBarsPadding()) {
                             when (i) { 0 -> Home(d, pings, act); 1 -> Servers(d, pings, act); else -> SettingsStack(d, page) { page = it } }
                         }

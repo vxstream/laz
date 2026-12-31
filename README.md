@@ -38,6 +38,7 @@
 | **Обход блокировок** | локальный DNS, роутинг «местное напрямую», блокировка рекламы и QUIC, фрагментация TLS, обход приложений мимо VPN |
 | **Оформление** | 20+ тем Material 3 Expressive, свой цвет, AMOLED, размер текста и карточек серверов, иконка в лаунчере, Material Shapes |
 | **Обновления** | по воздуху из GitHub Releases: необязательное окно с описанием «Что нового», скачивание и установка |
+| **Android TV** | Leanback-launcher, навигация пультом, видимый фокус, overscan-запас и ручной ввод ссылки вместо QR |
 
 ## Скриншоты
 
@@ -55,8 +56,8 @@ tools/build-core.sh   # Go → liblaz.so через clang из NDK
 ./build.sh            # aapt2 → javac → kotlinc → R8 → zipalign → apksigner
 ```
 
-Готовый APK окажется в `release/Laz-1.7.apk` (Android 8.0 и новее, arm64 и armv7).
-`./build.sh res|code|dex|pack` запускает один шаг; версия задаётся так: `VN=1.7 VC=8 ./build.sh`.
+Готовый APK окажется в `release/Laz-1.8.apk` (Android 8.0 и новее, arm64 и armv7).
+`./build.sh res|code|dex|pack` запускает один шаг; версия задаётся так: `VN=1.8 VC=9 ./build.sh`.
 
 Сборка также идёт в [GitHub Actions](.github/workflows/build.yml): на тег `v*` workflow собирает APK, прикладывает его к релизу и тем самым публикует обновление для уже установленных приложений.
 

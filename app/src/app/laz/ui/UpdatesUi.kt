@@ -26,7 +26,7 @@ import kotlinx.coroutines.launch
     } ?: return
     val c = MaterialTheme.colorScheme; val ty = MaterialTheme.typography; val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    ModalBottomSheet(onDismissRequest = { if (st !is UpdateState.Downloading) Updates.dismiss() }, sheetState = rememberModalBottomSheetState(true), containerColor = c.surfaceContainerLow) {
+    AdaptiveSheet(onDismissRequest = { if (st !is UpdateState.Downloading) Updates.dismiss() }, sheetState = rememberModalBottomSheetState(true), containerColor = c.surfaceContainerLow) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Blob(Ico.RocketLaunch, MaterialShapes.Cookie9Sided, c.primaryContainer, c.onPrimaryContainer, 48.dp)
