@@ -1,3 +1,5 @@
+import android.content.ComponentName
+import androidx.activity.ComponentActivity
 import androidx.compose.ui.input.key.Key
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsFocused
@@ -16,9 +18,12 @@ import app.laz.vpn.VpnState
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Rule
 import org.junit.Test
+import org.junit.runner.Description
 import org.junit.runner.RunWith
+import org.junit.rules.TestWatcher
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config as RC
 import org.robolectric.annotation.GraphicsMode
 
@@ -27,7 +32,13 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @RC(sdk = [35], qualifiers = "ru-w1280dp-h720dp-xhdpi")
 class TvFocus {
-    @get:Rule val rule = createComposeRule()
+    @get:Rule(order = 0) val registerComposeHost = object : TestWatcher() {
+        override fun starting(description: Description?) {
+            val ctx = RuntimeEnvironment.getApplication()
+            shadowOf(ctx.packageManager).addActivityIfNotPresent(ComponentName(ctx, ComponentActivity::class.java))
+        }
+    }
+    @get:Rule(order = 1) val rule = createComposeRule()
 
     @Suppress("UNCHECKED_CAST")
     private fun <T> set(name: String, value: T) {
