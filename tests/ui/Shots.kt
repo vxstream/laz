@@ -1,10 +1,14 @@
 import android.graphics.Bitmap
+import android.content.res.Configuration
 import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.CompositionLocalProvider
 import app.laz.data.*
 import app.laz.ui.App
+import app.laz.ui.LocalTvOverride
+import app.laz.ui.isTv
 import app.laz.ui.settings.Page
 import app.laz.vpn.*
 import org.junit.Test
@@ -36,14 +40,14 @@ class Shots {
 
     private fun <T> set(o: Any, f: String, v: T) { val x = o.javaClass.getDeclaredField(f); x.isAccessible = true; @Suppress("UNCHECKED_CAST") (x.get(o) as kotlinx.coroutines.flow.MutableStateFlow<T>).value = v }
 
-    private fun shot(name: String, d: AppData = data, st: VpnState = VpnState(), tab: Int = 0, page: Page? = null, p: Map<String, Ping> = pings, ms: Long = 1800, scroll: Float = 0f, tail: Long = 400, act: (ComponentActivity) -> Unit = {}) {
+    private fun shot(name: String, d: AppData = data, st: VpnState = VpnState(), tab: Int = 0, page: Page? = null, p: Map<String, Ping> = pings, ms: Long = 1800, scroll: Float = 0f, tail: Long = 400, tv: Boolean? = null, act: (ComponentActivity) -> Unit = {}) {
         val want = System.getenv("SHOTS").orEmpty(); if (want.isNotEmpty() && name !in want.split(',')) return
         set(Repo, "_data", d); set(Repo, "_pings", p)
         org.robolectric.shadows.ShadowChoreographer.setPaused(true); org.robolectric.shadows.ShadowChoreographer.setFrameDelay(Duration.ofMillis(16))
         val c = Robolectric.buildActivity(ComponentActivity::class.java); val a = c.get()
         Engine.state.value = VpnState(); Engine.exit.value = Repo.Where()
         a.enableEdgeToEdge(); c.setup()
-        a.setContent { App({}, {}, {}, { _, _ -> }, tab, page) }
+        a.setContent { CompositionLocalProvider(LocalTvOverride provides tv) { App({}, {}, {}, { _, _ -> }, tab, page) } }
         fun run(t: Long) { val l = shadowOf(Looper.getMainLooper()); var x = 0L; while (x < t) { l.idleFor(Duration.ofMillis(16)); x += 16 } }
         run(300); Engine.state.value = st
         if (st.phase == Phase.On) { Engine.exit.value = Repo.Where("185.12.44.7", "NL"); val line = List(60) { (900_000 + 2_600_000 * kotlin.math.abs(kotlin.math.sin(it * .31) * kotlin.math.sin(it * .11 + 1))).toFloat() }; Engine.traffic.value = Traffic(420_000, 5_300_000, 61_000_000, 1_830_000_000, line.map { it * .22f }, line) }
@@ -75,8 +79,23 @@ class Shots {
         val fg = c.getDrawable(app.laz.R.drawable.ic_fg)!!; cv.save(); cv.clipPath(android.graphics.Path().apply { addCircle(210f, 210f, 190f, android.graphics.Path.Direction.CW) }); cv.drawColor(c.getColor(app.laz.R.color.ic_bg)); fg.setBounds(-75, -75, 495, 495); fg.draw(cv); cv.restore()
         val st = c.getDrawable(app.laz.R.drawable.ic_stat)!!; st.setTint(-0x1000000); st.setBounds(470, 60, 770, 360); st.draw(cv); File(out, "icon.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
 
+    @Test @RC(sdk = [35], qualifiers = "ru-w1280dp-h720dp-xhdpi") fun tv() {
+        val want = System.getenv("SHOTS").orEmpty()
+        if (want.isNotEmpty() && want.split(',').none { it.startsWith("tv-") }) return
+        val ctx = RuntimeEnvironment.getApplication()
+        val configuration = Configuration(ctx.resources.configuration)
+        configuration.uiMode = (configuration.uiMode and Configuration.UI_MODE_TYPE_MASK.inv()) or Configuration.UI_MODE_TYPE_TELEVISION
+        check(isTv(ctx, configuration)) { "TV configuration was not detected" }
+        Repo.init(ctx, "/var/tmp/tc/host/liblaz.so")
+        val tvData = data.copy(settings = data.settings.copy(tourDone = true, calm = true))
+        shot("tv-home", tvData, tv = true)
+        shot("tv-servers", tvData, tab = 1, tv = true)
+        shot("tv-settings", tvData, tab = 2, tv = true)
+    }
+
     @Test fun all() {
-        if (Regex("^[ts]-").containsMatchIn(System.getenv("SHOTS").orEmpty())) return
+        val want = System.getenv("SHOTS").orEmpty()
+        if (Regex("^[ts]-").containsMatchIn(want) || want.split(',').any { it.startsWith("tv-") }) return
         Repo.init(RuntimeEnvironment.getApplication(), "/var/tmp/tc/host/liblaz.so")
         androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
         val pm = shadowOf(RuntimeEnvironment.getApplication().packageManager)
