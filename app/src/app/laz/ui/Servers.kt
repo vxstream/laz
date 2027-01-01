@@ -9,7 +9,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
@@ -25,8 +24,11 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.laz.data.*
 import app.laz.vpn.Engine
@@ -194,6 +196,35 @@ val CircleShapeBig = RoundedCornerShape(28.dp)
     }
 }
 
+/** Аватар провайдера с небольшой контрастной меткой. Звёздочка открывает сведения о нём. */
+@Composable private fun ProviderAvatar(g: Group, accent: Color, size: Dp, onInfo: (() -> Unit)? = null) {
+    val c = MaterialTheme.colorScheme
+    val (badge, foreground) = contrastBadgeColors()
+    Box(Modifier.size(size)) {
+        if (g.logo.isNotEmpty()) {
+            RemoteImage(g.logo, Modifier.fillMaxSize())
+        } else {
+            Box(Modifier.matchParentSize().clip(CircleShape).background(c.surfaceContainerHighest), Alignment.Center) {
+                Ic(Ico.Dns, tint = accent, size = size * .5f)
+            }
+        }
+        if (g.featured) {
+            val label = "Проверенный провайдер: ${g.title}" + if (onInfo == null) "" else ". Открыть информацию"
+            val click = if (onInfo == null) Modifier else Modifier.clickable(onClickLabel = label, onClick = { onInfo?.invoke() })
+            Box(
+                Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-4).dp).size(28.dp)
+                    .clip(CircleShape).background(badge)
+                    .border(1.dp, foreground.copy(alpha = .35f), CircleShape)
+                    .then(click).tvFocusRing()
+                    .semantics { contentDescription = label },
+                Alignment.Center,
+            ) {
+                Ic(Ico.StarFill, tint = foreground, size = 14.dp)
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable private fun GroupHead(g: Group, all: List<Server>, pings: Map<String, Ping>, busy: Boolean, testing: Boolean, m: Modifier, more: () -> Unit) {
     val c = MaterialTheme.colorScheme; val ty = MaterialTheme.typography
@@ -202,11 +233,11 @@ val CircleShapeBig = RoundedCornerShape(28.dp)
     val ok = all.count { pings[it.id]?.state == Ping.OK }; val seen = all.count { pings[it.id]?.state.let { x -> x == Ping.OK || x == Ping.DEAD } }
     Column(m.fillMaxWidth().padding(bottom = 6.dp)) {
         Box(Modifier.fillMaxWidth()) {
-            Row(Modifier.fillMaxWidth().padding(end = if (featured) 24.dp else 0.dp).clip(MaterialTheme.shapes.medium).clickable { Repo.patchGroup(g.id) { it.copy(collapsed = !it.collapsed) } }.tvFocusRing().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable { Repo.patchGroup(g.id) { it.copy(collapsed = !it.collapsed) } }.tvFocusRing().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 val rot by animateFloatAsState(if (g.collapsed) -90f else 0f, spring(.5f, 300f), label = "rot")
                 Ic(Ico.ExpandMore, if (g.collapsed) "Развернуть" else "Свернуть", Modifier.rotate(rot), tint = c.onSurfaceVariant); Spacer(Modifier.width(8.dp))
-                if (g.logo.isNotEmpty()) {
-                    RemoteImage(g.logo, Modifier.size(40.dp))
+                if (g.logo.isNotEmpty() || featured) {
+                    ProviderAvatar(g, accent, 40.dp, more)
                     Spacer(Modifier.width(10.dp))
                 }
                 Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
@@ -217,7 +248,6 @@ val CircleShapeBig = RoundedCornerShape(28.dp)
                 if (all.isNotEmpty()) PingAll(testing) { if (it) Repo.stopPing() else Repo.pingGroup(g.id) }
                 IconButton(more, modifier = Modifier.tvFocusRing(), shapes = IconButtonDefaults.shapes()) { Ic(Ico.MoreVert, "Ещё") }
             }
-            if (featured) Ic(Ico.StarFill, "Проверенный провайдер", Modifier.align(Alignment.TopEnd).padding(top = 12.dp), tint = accent, size = 18.dp)
         }
         if (g.total > 0 || g.expire > 0 || g.used > 0) Column(Modifier.padding(start = 36.dp, end = 12.dp, top = 2.dp, bottom = 8.dp)) {
             if (g.total > 0) { val f by animateFloatAsState((g.used.toFloat() / g.total).coerceIn(0f, 1f), spring(.8f, 60f), label = "tr"); LinearWavyProgressIndicator({ f }, Modifier.fillMaxWidth().padding(vertical = 6.dp), color = if (f > .9f) c.error else accent, trackColor = c.surfaceContainerHighest) }
@@ -316,13 +346,13 @@ fun expireText(sec: Long): String { val left = sec * 1000 - System.currentTimeMi
     fun open(u: String) { runCatching { uri.openUri(u) }.onFailure { Repo.say("Нечем открыть ссылку") } }
     Sheet(close) {
         if (g.logo.isNotEmpty() || g.featured) {
+            val accent = brandColor(g.brand) ?: c.primary
             Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (g.logo.isNotEmpty()) { RemoteImage(g.logo, Modifier.size(52.dp), ContentScale.Crop); Spacer(Modifier.width(12.dp)) }
+                ProviderAvatar(g, accent, 52.dp)
+                Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(g.title, Modifier.weight(1f), style = ty.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (g.featured) Ic(Ico.StarFill, "Проверенный провайдер", tint = brandColor(g.brand) ?: c.primary, size = 18.dp)
-                    }
+                    Text(g.title, style = ty.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (g.featured) Text("Проверенный провайдер", style = ty.bodySmall, color = accent)
                 }
             }
         }

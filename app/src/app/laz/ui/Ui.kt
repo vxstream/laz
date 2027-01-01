@@ -98,22 +98,39 @@ private val GLOBE = "🌍"
     }
 }
 
-/** До четырёх эмодзи из названия сервера — по углам флага, с наклоном; обводка по форме эмодзи контрастна фону. */
-@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+/** Подложка метки всегда контрастна теме: светлая в тёмной и тёмная в светлой. */
+@Composable
+internal fun contrastBadgeColors(): Pair<Color, Color> = if (LocalDark.current) {
+    Color(0xFFF7F2EF) to Color(0xFF14100E)
+} else {
+    Color(0xFF14100E) to Color(0xFFF7F2EF)
+}
+
+/** До четырёх эмодзи из названия сервера — компактные метки у углов флага.
+ *  Они немного выходят за его границы, а не рисуются поверх самого флага. */
 @Composable private fun BoxScope.EmojiExtras(extras: List<String>, size: Dp) {
     if (extras.isEmpty()) return
-    val outline = if (LocalDark.current) Color(0xFFF7F2EF) else Color(0xFF14100E)
     val density = androidx.compose.ui.platform.LocalDensity.current
-    val fs = with(density) { (size * .34f).toSp() }
-    val stroke = with(density) { (size * .045f).toPx() }.coerceAtLeast(2.2f)
+    val (badge, foreground) = contrastBadgeColors()
+    val badgeSize = size * .46f
+    val badgeShape = RoundedCornerShape(badgeSize * .28f)
+    val fs = with(density) { (size * .30f).toSp() }
+    val out = size * .18f
     Box(Modifier.matchParentSize()) {
         extras.take(4).forEachIndexed { i, e ->
             val al = when (i) { 0 -> Alignment.BottomEnd; 1 -> Alignment.TopEnd; 2 -> Alignment.BottomStart; else -> Alignment.TopStart }
-            val dx = if (i == 1 || i == 3) size * .04f else -(size * .04f)
-            val dy = if (i == 0 || i == 2) -(size * .04f) else size * .04f
-            Box(Modifier.align(al).offset(dx, dy).graphicsLayer { rotationZ = if (i % 2 == 0) 14f else -14f }, Alignment.Center) {
-                Text(e, fontSize = fs, style = TextStyle(color = outline, drawStyle = androidx.compose.ui.graphics.drawscope.Stroke(width = stroke, cap = StrokeCap.Round, join = StrokeJoin.Round)))
-                Text(e, fontSize = fs)
+            val dx = if (i == 0 || i == 1) out else -out
+            val dy = if (i == 0 || i == 2) out else -out
+            Box(
+                Modifier.align(al).offset(dx, dy).size(badgeSize)
+                    .clip(badgeShape).background(badge)
+                    .border(1.dp, foreground.copy(alpha = .35f), badgeShape),
+                Alignment.Center,
+            ) {
+                Text(
+                    e, fontSize = fs, color = foreground, maxLines = 1,
+                    modifier = Modifier.clearAndSetSemantics { contentDescription = "Эмодзи $e" },
+                )
             }
         }
     }

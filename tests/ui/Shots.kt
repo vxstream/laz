@@ -30,11 +30,11 @@ class Shots {
     private val out = File("/var/tmp/w/rob/out").apply { mkdirs() }
     private fun sv(n: String, p: String, t: String, s: String, d: String = "", g: String = "g", star: Boolean = false) = Server(sid(g, n), g, n, p, "example.net", 443, t, s, "{\"protocol\":\"vless\",\"settings\":{}}", "vless://x@example.net:443#$n", d, Countries.detect(n), starred = star)
     private val list = listOf(
-        sv("🇳🇱 Амстердам", "vless", "tcp", "reality", "Для видео и игр", star = true), sv("🇩🇪 Франкфурт", "vless", "tcp", "reality"), sv("🇫🇮 Хельсинки", "hysteria2", "hop", "obfs", "Быстрый на мобильном"),
+        sv("🇳🇱 Амстердам 🚀✨", "vless", "tcp", "reality", "Для видео и игр", star = true), sv("🇩🇪 Франкфурт", "vless", "tcp", "reality"), sv("🇫🇮 Хельсинки", "hysteria2", "hop", "obfs", "Быстрый на мобильном"),
         sv("🇸🇪 Стокгольм", "vless", "xhttp", "reality"), sv("🇹🇷 Стамбул", "trojan", "ws", "tls"), sv("🇺🇸 Нью-Йорк", "hysteria2", "quic", "tls"), sv("🇯🇵 Токио", "vless", "grpc", "reality"), sv("🇰🇿 Алматы", "shadowsocks", "tcp", "2022"),
         sv("Мой сервер", "vless", "tcp", "none", g = LOCAL), sv("🇫🇮 Hetzner Hysteria", "hysteria2", "quic", "tls", g = LOCAL))
     private val data = AppData(
-        groups = listOf(Group(LOCAL, "Мои серверы", autoUpdate = false), Group("g", "Суперсеть", "https://s.net/x", upload = 3_100_000_000, download = 43_100_000_000, total = 214_748_364_800, expire = System.currentTimeMillis() / 1000 + 53 * 86400, support = "https://t.me/x", web = "https://s.net", announce = "Добавили сервер в Стокгольме", updatedAt = System.currentTimeMillis() - 7_200_000)),
+        groups = listOf(Group(LOCAL, "Мои серверы", autoUpdate = false), Group("g", "Суперсеть", "https://s.net/x", upload = 3_100_000_000, download = 43_100_000_000, total = 214_748_364_800, expire = System.currentTimeMillis() / 1000 + 53 * 86400, support = "https://t.me/x", web = "https://s.net", announce = "Добавили сервер в Стокгольме", updatedAt = System.currentTimeMillis() - 7_200_000, featured = true, brand = "#FF6B35")),
         servers = list, selected = list[0].id, home = "RU", hwid = "x", settings = Settings())
     private val pings = list.mapIndexed { i, s -> s.id to when (i) { 6 -> Ping(Ping.TEST); 7 -> Ping(Ping.DEAD, err = "время вышло"); 8 -> Ping(); else -> Ping(Ping.OK, listOf(48, 61, 39, 72, 187, 143, 0, 0, 0, 44)[i], 210, loc = s.country, ip = "1.2.3.4") } }.toMap()
 
