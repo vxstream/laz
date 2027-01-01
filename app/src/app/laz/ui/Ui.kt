@@ -110,12 +110,12 @@ internal fun contrastBadgeColors(): Pair<Color, Color> = if (LocalDark.current) 
 
 /** Эмодзи без плитки: широкая обводка снизу и обычная заливка поверх неё. */
 @Composable private fun StrokedEmoji(e: String, fs: TextUnit, outline: Color, foreground: Color, strokeWidth: Float) {
-    val style = TextStyle(
+    val style = TextStyle.Default.copy(
         fontSize = fs,
         color = outline,
         drawStyle = Stroke(width = strokeWidth, join = StrokeJoin.Round),
     )
-    val fill = TextStyle(fontSize = fs, color = foreground, drawStyle = Fill)
+    val fill = TextStyle.Default.copy(fontSize = fs, color = foreground, drawStyle = Fill)
     Box(Alignment.Center) {
         Text(e, style = style, maxLines = 1, modifier = Modifier.clearAndSetSemantics {})
         Text(e, style = fill, maxLines = 1, modifier = Modifier.clearAndSetSemantics {})
