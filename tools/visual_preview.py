@@ -60,10 +60,15 @@ def crop_png(image, crop, width, height):
     def chunk(kind, body):
         import struct, zlib
         return struct.pack('>I', len(body)) + kind + body + struct.pack('>I', zlib.crc32(kind+body) & 0xffffffff)
-    raw = b''.join(b'\0' + pixels[y*width*3:(y+1)*width*3] for y in range(height))
-    png = b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', width, height, 8, 2, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(raw, 9)) + chunk(b'IEND', b'')
+    palette = bytes(v for i in range(256) for v in (i & 0xe0, (i & 0x1c) << 3, (i & 0x03) << 6))
+    indices = bytearray()
+    for i in range(0, len(pixels), 3):
+        r, g, b = pixels[i:i+3]
+        indices.append((r & 0xe0) | ((g & 0xe0) >> 3) | ((b & 0xc0) >> 6))
+    raw = b''.join(b'\0' + indices[y*width:(y+1)*width] for y in range(height))
+    png = b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', width, height, 8, 3, 0, 0, 0)) + chunk(b'PLTE', palette) + chunk(b'IDAT', zlib.compress(raw, 9)) + chunk(b'IEND', b'')
     return base64.b64encode(png).decode()
 
 phone = read_png('/var/tmp/w/rob/out/servers.png')
-print('TOP_B64=' + crop_png(phone, (0, 0, phone[0], 700), 120, 100))
-print('EMOJI_B64=' + crop_png(phone, (0, 250, 350, 550), 90, 75))
+print('EMOJI_B64=' + crop_png(phone, (20, 280, 240, 480), 64, 58))
+print('PROVIDER_B64=' + crop_png(phone, (450, 80, phone[0], 280), 64, 34))
