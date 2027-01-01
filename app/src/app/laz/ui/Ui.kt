@@ -110,8 +110,8 @@ internal fun contrastBadgeColors(): Pair<Color, Color> = if (LocalDark.current) 
  *  где платформенный DrawStyle.Stroke для цветного шрифта игнорируется. */
 @Composable private fun StrokedEmoji(e: String, fs: TextUnit, outline: Color, foreground: Color) {
     val outlineLayer = Modifier.graphicsLayer {
-        scaleX = 1.22f
-        scaleY = 1.22f
+        scaleX = 1.35f
+        scaleY = 1.35f
         colorFilter = ColorFilter.tint(outline, BlendMode.SrcIn)
     }.clearAndSetSemantics {}
     Box(Modifier, Alignment.Center) {
@@ -129,12 +129,11 @@ internal fun contrastBadgeColors(): Pair<Color, Color> = if (LocalDark.current) 
     val fs = with(density) { (size * .34f).toSp() }
     val badgeSize = size * .46f
     val half = badgeSize / 2
-    val outward = badgeSize * .35f
     Box(Modifier.matchParentSize()) {
         extras.take(4).forEachIndexed { i, e ->
             val al = when (i) { 0 -> Alignment.BottomEnd; 1 -> Alignment.TopEnd; 2 -> Alignment.BottomStart; else -> Alignment.TopStart }
-            val dx = if (i == 1 || i == 3) half + outward else -(half + outward)
-            val dy = if (i == 0 || i == 2) half + outward else -(half + outward)
+            val dx = if (i == 1 || i == 3) half else -half
+            val dy = if (i == 0 || i == 2) half else -half
             Box(
                 Modifier.align(al).offset(dx, dy).size(badgeSize)
                     .graphicsLayer { rotationZ = if (i % 2 == 0) 14f else -14f }
