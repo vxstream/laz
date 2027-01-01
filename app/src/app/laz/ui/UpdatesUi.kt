@@ -26,7 +26,7 @@ import kotlinx.coroutines.launch
     } ?: return
     val c = MaterialTheme.colorScheme; val ty = MaterialTheme.typography; val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    ModalBottomSheet(onDismissRequest = { if (st !is UpdateState.Downloading) Updates.dismiss() }, sheetState = rememberModalBottomSheetState(true), containerColor = c.surfaceContainerLow) {
+    AdaptiveSheet(onDismissRequest = { if (st !is UpdateState.Downloading) Updates.dismiss() }, sheetState = rememberModalBottomSheetState(true), containerColor = c.surfaceContainerLow) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Blob(Ico.RocketLaunch, MaterialShapes.Cookie9Sided, c.primaryContainer, c.onPrimaryContainer, 48.dp)
@@ -48,7 +48,7 @@ import kotlinx.coroutines.launch
                 else -> {}
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton({ Updates.dismiss() }, Modifier.weight(1f).height(52.dp), enabled = st !is UpdateState.Downloading) { Text("Позже") }
+                TextButton({ Updates.dismiss() }, Modifier.weight(1f).tvFocusRing().height(52.dp), enabled = st !is UpdateState.Downloading) { Text("Позже") }
                 Button({
                     when (st) {
                         is UpdateState.Ready -> scope.launch { Updates.download(info) }
@@ -56,7 +56,7 @@ import kotlinx.coroutines.launch
                         is UpdateState.Failed -> scope.launch { Updates.download(info) }
                         else -> {}
                     }
-                }, ButtonDefaults.shapes(), Modifier.weight(1.4f).height(52.dp), enabled = st !is UpdateState.Downloading) {
+                }, ButtonDefaults.shapes(), Modifier.weight(1.4f).tvFocusRing().height(52.dp), enabled = st !is UpdateState.Downloading) {
                     Text(if (st is UpdateState.Failed) "Ещё раз" else if (st is UpdateState.ReadyToInstall) "Установить" else "Обновить")
                 }
             }

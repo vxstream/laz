@@ -87,6 +87,7 @@ private val LUCKY by lazy { with(MaterialShapes) { listOf(Cookie12Sided, Sunny, 
     Box(
         m.aspectRatio(1f).graphicsLayer { translationX = shake.value; scaleX = press; scaleY = press }
             .clickable(src, null, onClick = onClick)
+            .tvFocusRing()
             .semantics { role = Role.Button; contentDescription = if (on || busy) "Отключить VPN" else "Включить VPN" },
         Alignment.Center,
     ) {

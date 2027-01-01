@@ -11,6 +11,8 @@ import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -48,6 +50,9 @@ private val STEPS = listOf(
     val target = targets[s.target]
     val density = LocalDensity.current
     val appear by animateFloatAsState(1f, tween(260), label = "tour")
+    // На TV фокус пульта сразу на «Далее», иначе обучение не пройти без мыши
+    val tv = LocalTv.current; val nextFocus = remember { FocusRequester() }
+    LaunchedEffect(tv, step) { if (tv) runCatching { nextFocus.requestFocus() } }
 
     BoxWithConstraints(Modifier.fillMaxSize().zIndex(50f)) {
         val hPx = with(density) { maxHeight.toPx() }
@@ -72,9 +77,9 @@ private val STEPS = listOf(
                 Text(s.text, style = ty.bodyMedium, color = c.onSurfaceVariant)
                 Spacer(Modifier.height(12.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onSkip) { Text("Пропустить") }
+                    TextButton(onSkip, Modifier.tvFocusRing()) { Text("Пропустить") }
                     Spacer(Modifier.weight(1f))
-                    Button(onNext, ButtonDefaults.shapes(), Modifier.height(48.dp)) { Text(if (step >= STEPS.size - 1) "Понятно" else "Далее") }
+                    Button(onNext, ButtonDefaults.shapes(), Modifier.height(48.dp).focusRequester(nextFocus).tvFocusRing()) { Text(if (step >= STEPS.size - 1) "Понятно" else "Далее") }
                 }
             }
         }

@@ -93,8 +93,18 @@ object Updates {
     fun install(ctx: Context, apk: File) {
         runCatching {
             if (!ctx.packageManager.canRequestPackageInstalls()) {
-                ctx.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + ctx.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                Repo.say("Разрешите установку обновлений и нажмите «Установить» ещё раз")
+                val packageUri = Uri.parse("package:" + ctx.packageName)
+                val settings = listOf(
+                    Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, packageUri),
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri),
+                )
+                val opened = settings.any { intent ->
+                    runCatching {
+                        ctx.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        true
+                    }.getOrDefault(false)
+                }
+                Repo.say(if (opened) "Разрешите установку обновлений в системных настройках и нажмите «Установить» ещё раз" else "На этом устройстве нет настроек установки из неизвестных источников")
                 return
             }
             val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", apk)

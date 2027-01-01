@@ -2,6 +2,12 @@ name: Build APK
 
 on:
   workflow_dispatch:
+    inputs:
+      tv_ux:
+        description: Run Robolectric Android TV screenshot checks
+        required: false
+        default: false
+        type: boolean
   push:
     tags:
       - 'v*'
@@ -48,8 +54,38 @@ jobs:
           name: Laz-apk
           path: release/Laz-*.apk
 
+      - name: TV UX
+        if: github.event_name == 'workflow_dispatch' && inputs.tv_ux
+        env:
+          ROBOLECTRIC_OFFLINE: 'true'
+          ROBOLECTRIC_DEPENDENCY_DIR: /var/tmp/w/rob/sdk
+        run: |
+          mkdir -p /var/tmp/w/rob/sdk
+          curl -fL --retry 5 --retry-all-errors --retry-delay 5 --connect-timeout 30 \
+            -o /var/tmp/w/rob/sdk/android-all-instrumented-15-robolectric-12650502-i7.jar \
+            https://maven-central.storage-download.googleapis.com/maven2/org/robolectric/android-all-instrumented/15-robolectric-12650502-i7/android-all-instrumented-15-robolectric-12650502-i7.jar
+          python3 tools/resolve.py tools/test-deps.txt /var/tmp/tc/robo
+          T_CLASS=TvFocus tests/ui/run.sh
+          tests/ui/run.sh tv-home,tv-servers,tv-settings
+          test -s /var/tmp/w/rob/out/tv-home.png
+          test -s /var/tmp/w/rob/out/tv-servers.png
+          test -s /var/tmp/w/rob/out/tv-settings.png
+          mkdir -p release/tv-ux
+          cp /var/tmp/w/rob/out/tv-*.png release/tv-ux/
+      - name: TV UX artifacts
+        if: github.event_name == 'workflow_dispatch' && inputs.tv_ux
+        uses: actions/upload-artifact@v4
+        with:
+          name: Laz-tv-ux
+          path: release/tv-ux/*.png
       - name: Release
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" release/Laz-*.apk --title "Laz ${GITHUB_REF_NAME#v}" --generate-notes
+        run: |
+          notes=(--generate-notes)
+          if [ -f "docs/changelog/$GITHUB_REF_NAME.md" ]; then
+            notes=(--notes-file "docs/changelog/$GITHUB_REF_NAME.md")
+          fi
+          gh release create "$GITHUB_REF_NAME" release/Laz-*.apk \
+            --title "Laz ${GITHUB_REF_NAME#v}" "${notes[@]}"

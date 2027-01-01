@@ -98,22 +98,49 @@ private val GLOBE = "🌍"
     }
 }
 
-/** До четырёх эмодзи из названия сервера — по углам флага, с наклоном; обводка по форме эмодзи контрастна фону. */
-@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+/** Контрастная обводка метки: светлая в тёмной теме и тёмная в светлой. */
+@Composable
+internal fun contrastBadgeColors(): Pair<Color, Color> = if (LocalDark.current) {
+    Color(0xFFF7F2EF) to Color(0xFF14100E)
+} else {
+    Color(0xFF14100E) to Color(0xFFF7F2EF)
+}
+
+/** Обводка работает и с color emoji: увеличенный tinted-слой виден там,
+ *  где платформенный DrawStyle.Stroke для цветного шрифта игнорируется. */
+@Composable private fun StrokedEmoji(e: String, fs: TextUnit, outline: Color, foreground: Color) {
+    val outlineLayer = Modifier.graphicsLayer {
+        scaleX = 1.22f
+        scaleY = 1.22f
+        colorFilter = ColorFilter.tint(outline, BlendMode.SrcIn)
+    }.clearAndSetSemantics {}
+    Box(Modifier, Alignment.Center) {
+        Text(e, fontSize = fs, color = outline, maxLines = 1, modifier = outlineLayer)
+        Text(e, fontSize = fs, color = foreground, maxLines = 1, modifier = Modifier.clearAndSetSemantics {})
+    }
+}
+
+/** Центры эмодзи — на углах флага; половина значка выступает наружу.
+ *  Никакой квадратной подложки: только значок и его контрастная обводка. */
 @Composable private fun BoxScope.EmojiExtras(extras: List<String>, size: Dp) {
     if (extras.isEmpty()) return
-    val outline = if (LocalDark.current) Color(0xFFF7F2EF) else Color(0xFF14100E)
+    val (outline, foreground) = contrastBadgeColors()
     val density = androidx.compose.ui.platform.LocalDensity.current
     val fs = with(density) { (size * .34f).toSp() }
-    val stroke = with(density) { (size * .045f).toPx() }.coerceAtLeast(2.2f)
+    val badgeSize = size * .46f
+    val half = badgeSize / 2
     Box(Modifier.matchParentSize()) {
         extras.take(4).forEachIndexed { i, e ->
             val al = when (i) { 0 -> Alignment.BottomEnd; 1 -> Alignment.TopEnd; 2 -> Alignment.BottomStart; else -> Alignment.TopStart }
-            val dx = if (i == 1 || i == 3) size * .04f else -(size * .04f)
-            val dy = if (i == 0 || i == 2) -(size * .04f) else size * .04f
-            Box(Modifier.align(al).offset(dx, dy).graphicsLayer { rotationZ = if (i % 2 == 0) 14f else -14f }, Alignment.Center) {
-                Text(e, fontSize = fs, style = TextStyle(color = outline, drawStyle = androidx.compose.ui.graphics.drawscope.Stroke(width = stroke, cap = StrokeCap.Round, join = StrokeJoin.Round)))
-                Text(e, fontSize = fs)
+            val dx = if (i == 0 || i == 1) half else -half
+            val dy = if (i == 0 || i == 2) half else -half
+            Box(
+                Modifier.align(al).offset(dx, dy).size(badgeSize)
+                    .graphicsLayer { rotationZ = if (i % 2 == 0) 14f else -14f }
+                    .clearAndSetSemantics { contentDescription = "Эмодзи $e" },
+                Alignment.Center,
+            ) {
+                StrokedEmoji(e, fs, outline, foreground)
             }
         }
     }
@@ -129,7 +156,7 @@ private val FLAG_SHAPES by lazy { with(MaterialShapes) { listOf(Cookie7Sided, Co
     val b by animateColorAsState(bg, label = "b"); val f by animateColorAsState(fg, label = "f")
     val r by animateDpAsState(if (p.state == Ping.TEST) 18.dp else 12.dp, MaterialTheme.motionScheme.fastSpatialSpec(), label = "r")
     Box(
-        m.clip(RoundedCornerShape(r)).background(b).clickable(onClickLabel = "Проверить", onClick = onClick).heightIn(min = 36.dp).widthIn(min = 52.dp).padding(horizontal = 10.dp)
+        m.clip(RoundedCornerShape(r)).background(b).clickable(onClickLabel = "Проверить", onClick = onClick).tvFocusRing().heightIn(min = 36.dp).widthIn(min = 52.dp).padding(horizontal = 10.dp)
             .semantics { contentDescription = when (p.state) { Ping.OK -> "Пинг $ms мс"; Ping.DEAD -> "Не отвечает"; Ping.TEST -> "Проверяется"; else -> "Проверить пинг" } },
         Alignment.Center,
     ) {
@@ -177,7 +204,7 @@ private val FLAG_SHAPES by lazy { with(MaterialShapes) { listOf(Cookie7Sided, Co
     Row(m.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(bg).padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) { Ic(icon, tint = fg, size = 20.dp); Spacer(Modifier.width(12.dp)) }
         Text(text, Modifier.weight(1f).padding(vertical = 4.dp), color = fg, style = MaterialTheme.typography.bodyMedium)
-        if (action.isNotEmpty()) TextButton(onAction, colors = ButtonDefaults.textButtonColors(contentColor = fg)) { Text(action) }
+        if (action.isNotEmpty()) TextButton(onAction, modifier = Modifier.tvFocusRing(), colors = ButtonDefaults.textButtonColors(contentColor = fg)) { Text(action) }
     }
 
 @Composable fun Dot(c: Color, s: Dp = 8.dp) = Box(Modifier.size(s).clip(CircleShape).background(c))
