@@ -18,8 +18,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.*
-import androidx.compose.ui.graphics.drawscope.Fill
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
@@ -108,17 +106,16 @@ internal fun contrastBadgeColors(): Pair<Color, Color> = if (LocalDark.current) 
     Color(0xFF14100E) to Color(0xFFF7F2EF)
 }
 
-/** Эмодзи без плитки: широкая обводка снизу и обычная заливка поверх неё. */
-@Composable private fun StrokedEmoji(e: String, fs: TextUnit, outline: Color, foreground: Color, strokeWidth: Float) {
-    val style = TextStyle.Default.copy(
-        fontSize = fs,
-        color = outline,
-        drawStyle = Stroke(width = strokeWidth, join = StrokeJoin.Round),
-    )
-    val fill = TextStyle.Default.copy(fontSize = fs, color = foreground, drawStyle = Fill)
+/** Эмодзи без плитки: увеличенный tinted-слой даёт контур даже для color emoji. */
+@Composable private fun StrokedEmoji(e: String, fs: TextUnit, outline: Color, foreground: Color) {
+    val outlineLayer = Modifier.graphicsLayer {
+        scaleX = 1.18f
+        scaleY = 1.18f
+        colorFilter = ColorFilter.tint(outline, BlendMode.SrcIn)
+    }.clearAndSetSemantics {}
     Box(Modifier, Alignment.Center) {
-        Text(e, style = style, maxLines = 1, modifier = Modifier.clearAndSetSemantics {})
-        Text(e, style = fill, maxLines = 1, modifier = Modifier.clearAndSetSemantics {})
+        Text(e, fontSize = fs, color = outline, maxLines = 1, modifier = outlineLayer)
+        Text(e, fontSize = fs, color = foreground, maxLines = 1, modifier = Modifier.clearAndSetSemantics {})
     }
 }
 
@@ -130,7 +127,6 @@ internal fun contrastBadgeColors(): Pair<Color, Color> = if (LocalDark.current) 
     val (outline, foreground) = contrastBadgeColors()
     val badgeSize = size * .46f
     val fs = with(density) { (size * .30f).toSp() }
-    val strokeWidth = with(density) { 1.5.dp.toPx() }
     val out = size * .18f
     Box(Modifier.matchParentSize()) {
         extras.take(4).forEachIndexed { i, e ->
@@ -142,7 +138,7 @@ internal fun contrastBadgeColors(): Pair<Color, Color> = if (LocalDark.current) 
                     .clearAndSetSemantics { contentDescription = "Эмодзи $e" },
                 Alignment.Center,
             ) {
-                StrokedEmoji(e, fs, outline, foreground, strokeWidth)
+                StrokedEmoji(e, fs, outline, foreground)
             }
         }
     }
