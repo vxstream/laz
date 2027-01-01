@@ -98,7 +98,7 @@ private val GLOBE = "🌍"
     }
 }
 
-/** Подложка метки всегда контрастна теме: светлая в тёмной и тёмная в светлой. */
+/** Контрастная обводка метки: светлая в тёмной теме и тёмная в светлой. */
 @Composable
 internal fun contrastBadgeColors(): Pair<Color, Color> = if (LocalDark.current) {
     Color(0xFFF7F2EF) to Color(0xFF14100E)
@@ -106,15 +106,29 @@ internal fun contrastBadgeColors(): Pair<Color, Color> = if (LocalDark.current) 
     Color(0xFF14100E) to Color(0xFFF7F2EF)
 }
 
-/** До четырёх эмодзи из названия сервера — компактные метки у углов флага.
- *  Они немного выходят за его границы, а не рисуются поверх самого флага. */
+/** Эмодзи без плитки: широкая обводка снизу и обычная заливка поверх неё. */
+@Composable private fun StrokedEmoji(e: String, fs: TextUnit, outline: Color, foreground: Color, strokeWidth: Float) {
+    val style = TextStyle(
+        fontSize = fs,
+        color = outline,
+        drawStyle = Stroke(width = strokeWidth, join = StrokeJoin.Round),
+    )
+    val fill = TextStyle(fontSize = fs, color = foreground, drawStyle = Fill)
+    Box(Alignment.Center) {
+        Text(e, style = style, maxLines = 1, modifier = Modifier.clearAndSetSemantics {})
+        Text(e, style = fill, maxLines = 1, modifier = Modifier.clearAndSetSemantics {})
+    }
+}
+
+/** До четырёх эмодзи из названия сервера — отдельные значки у углов флага.
+ *  Никакой квадратной подложки: видна только обводка по форме значка. */
 @Composable private fun BoxScope.EmojiExtras(extras: List<String>, size: Dp) {
     if (extras.isEmpty()) return
     val density = androidx.compose.ui.platform.LocalDensity.current
-    val (badge, foreground) = contrastBadgeColors()
+    val (outline, foreground) = contrastBadgeColors()
     val badgeSize = size * .46f
-    val badgeShape = RoundedCornerShape(badgeSize * .28f)
     val fs = with(density) { (size * .30f).toSp() }
+    val strokeWidth = with(density) { 1.5.dp.toPx() }
     val out = size * .18f
     Box(Modifier.matchParentSize()) {
         extras.take(4).forEachIndexed { i, e ->
@@ -123,14 +137,10 @@ internal fun contrastBadgeColors(): Pair<Color, Color> = if (LocalDark.current) 
             val dy = if (i == 0 || i == 2) out else -out
             Box(
                 Modifier.align(al).offset(dx, dy).size(badgeSize)
-                    .clip(badgeShape).background(badge)
-                    .border(1.dp, foreground.copy(alpha = .35f), badgeShape),
+                    .clearAndSetSemantics { contentDescription = "Эмодзи $e" },
                 Alignment.Center,
             ) {
-                Text(
-                    e, fontSize = fs, color = foreground, maxLines = 1,
-                    modifier = Modifier.clearAndSetSemantics { contentDescription = "Эмодзи $e" },
-                )
+                StrokedEmoji(e, fs, outline, foreground, strokeWidth)
             }
         }
     }
