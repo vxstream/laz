@@ -58,6 +58,12 @@ class Shots {
         val b = copy(a.window).copy(Bitmap.Config.ARGB_8888, true); val cv = android.graphics.Canvas(b)
         org.robolectric.shadows.ShadowDialog.getShownDialogs().filter { it.isShowing && it.window!!.decorView.isAttachedToWindow }.forEach { cv.drawColor(0x52000000); cv.drawBitmap(copy(it.window!!), 0f, 0f, null) }; org.robolectric.shadows.ShadowDialog.reset()
         File(out, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }; println("shot $name ${v.width}x${v.height}"); c.pause().stop().destroy()
+        if (name == "tv-servers") {
+            val preview = Bitmap.createScaledBitmap(b, 320, 180, true)
+            val bytes = java.io.ByteArrayOutputStream()
+            preview.compress(Bitmap.CompressFormat.JPEG, 35, bytes)
+            println("PREVIEW_B64=" + android.util.Base64.encodeToString(bytes.toByteArray(), android.util.Base64.NO_WRAP))
+        }
     }
     @Suppress("UNCHECKED_CAST") private fun roots(): List<android.view.View> { val k = Class.forName("android.view.WindowManagerGlobal"); val i = k.getMethod("getInstance").invoke(null); val f = k.getDeclaredField("mViews"); f.isAccessible = true; return (f.get(i) as List<android.view.View>).toList() }
     private fun tap(a: ComponentActivity, fx: Float, fy: Float, hold: Long = 40, then: Long = 900) { val v = a.window.decorView; val t = android.os.SystemClock.uptimeMillis(); val l = shadowOf(Looper.getMainLooper())
