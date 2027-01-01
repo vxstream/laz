@@ -196,30 +196,35 @@ val CircleShapeBig = RoundedCornerShape(28.dp)
     }
 }
 
-/** Аватар провайдера с небольшой контрастной меткой. Звёздочка открывает сведения о нём. */
-@Composable private fun ProviderAvatar(g: Group, accent: Color, size: Dp, onInfo: (() -> Unit)? = null) {
+/** Outline-звёздочка без круглой подложки. Она живёт на контейнере подписки,
+ *  а не поверх логотипа; нажатие открывает сведения о провайдере. */
+@Composable private fun ProviderStar(label: String, accent: Color, onClick: () -> Unit, m: Modifier = Modifier) {
+    val (outline, _) = contrastBadgeColors()
+    val outlineLayer = Modifier.graphicsLayer {
+        scaleX = 1.16f
+        scaleY = 1.16f
+        colorFilter = ColorFilter.tint(outline, BlendMode.SrcIn)
+    }
+    Box(
+        m.size(24.dp)
+            .clickable(onClickLabel = label, onClick = onClick).tvFocusRing()
+            .semantics { contentDescription = label },
+        Alignment.Center,
+    ) {
+        Ic(Ico.Star, tint = outline, size = 20.dp, m = outlineLayer)
+        Ic(Ico.Star, tint = accent, size = 16.dp)
+    }
+}
+
+/** Аватар провайдера без звёздочки: логотип не перекрывается. */
+@Composable private fun ProviderAvatar(g: Group, accent: Color, size: Dp) {
     val c = MaterialTheme.colorScheme
-    val (badge, foreground) = contrastBadgeColors()
     Box(Modifier.size(size)) {
         if (g.logo.isNotEmpty()) {
             RemoteImage(g.logo, Modifier.fillMaxSize())
         } else {
             Box(Modifier.matchParentSize().clip(CircleShape).background(c.surfaceContainerHighest), Alignment.Center) {
                 Ic(Ico.Dns, tint = accent, size = size * .5f)
-            }
-        }
-        if (g.featured) {
-            val label = "Проверенный провайдер: ${g.title}" + if (onInfo == null) "" else ". Открыть информацию"
-            val click = if (onInfo == null) Modifier else Modifier.clickable(onClickLabel = label, onClick = { onInfo?.invoke() })
-            Box(
-                Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-4).dp).size(28.dp)
-                    .clip(CircleShape).background(badge)
-                    .border(1.dp, foreground.copy(alpha = .35f), CircleShape)
-                    .then(click).tvFocusRing()
-                    .semantics { contentDescription = label },
-                Alignment.Center,
-            ) {
-                Ic(Ico.StarFill, tint = foreground, size = 14.dp)
             }
         }
     }
@@ -233,11 +238,11 @@ val CircleShapeBig = RoundedCornerShape(28.dp)
     val ok = all.count { pings[it.id]?.state == Ping.OK }; val seen = all.count { pings[it.id]?.state.let { x -> x == Ping.OK || x == Ping.DEAD } }
     Column(m.fillMaxWidth().padding(bottom = 6.dp)) {
         Box(Modifier.fillMaxWidth()) {
-            Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable { Repo.patchGroup(g.id) { it.copy(collapsed = !it.collapsed) } }.tvFocusRing().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable { Repo.patchGroup(g.id) { it.copy(collapsed = !it.collapsed) } }.tvFocusRing().padding(start = 4.dp, end = if (featured) 24.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
                 val rot by animateFloatAsState(if (g.collapsed) -90f else 0f, spring(.5f, 300f), label = "rot")
                 Ic(Ico.ExpandMore, if (g.collapsed) "Развернуть" else "Свернуть", Modifier.rotate(rot), tint = c.onSurfaceVariant); Spacer(Modifier.width(8.dp))
                 if (g.logo.isNotEmpty() || featured) {
-                    ProviderAvatar(g, accent, 40.dp, more)
+                    ProviderAvatar(g, accent, 40.dp)
                     Spacer(Modifier.width(10.dp))
                 }
                 Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
@@ -247,6 +252,10 @@ val CircleShapeBig = RoundedCornerShape(28.dp)
                 if (g.url.isNotEmpty()) IconButton({ Repo.updateSub(g.id) }, modifier = Modifier.tvFocusRing(), enabled = !busy, shapes = IconButtonDefaults.shapes()) { if (busy) LoadingIndicator(Modifier.size(32.dp)) else Ic(Ico.Refresh, "Обновить подписку") }
                 if (all.isNotEmpty()) PingAll(testing) { if (it) Repo.stopPing() else Repo.pingGroup(g.id) }
                 IconButton(more, modifier = Modifier.tvFocusRing(), shapes = IconButtonDefaults.shapes()) { Ic(Ico.MoreVert, "Ещё") }
+            }
+            if (featured) {
+                val label = "Проверенный провайдер: ${g.title}. Открыть информацию"
+                ProviderStar(label, accent, more, Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-4).dp))
             }
         }
         if (g.total > 0 || g.expire > 0 || g.used > 0) Column(Modifier.padding(start = 36.dp, end = 12.dp, top = 2.dp, bottom = 8.dp)) {

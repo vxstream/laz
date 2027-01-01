@@ -106,37 +106,42 @@ internal fun contrastBadgeColors(): Pair<Color, Color> = if (LocalDark.current) 
     Color(0xFF14100E) to Color(0xFFF7F2EF)
 }
 
-/** До четырёх эмодзи из названия сервера — по углам флага, с наклоном;
- *  обводка повторяет форму значка и не образует квадратную подложку. */
-@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+/** Обводка работает и с color emoji: увеличенный tinted-слой виден там,
+ *  где платформенный DrawStyle.Stroke для цветного шрифта игнорируется. */
+@Composable private fun StrokedEmoji(e: String, fs: TextUnit, outline: Color, foreground: Color) {
+    val outlineLayer = Modifier.graphicsLayer {
+        scaleX = 1.22f
+        scaleY = 1.22f
+        colorFilter = ColorFilter.tint(outline, BlendMode.SrcIn)
+    }.clearAndSetSemantics {}
+    Box(Modifier, Alignment.Center) {
+        Text(e, fontSize = fs, color = outline, maxLines = 1, modifier = outlineLayer)
+        Text(e, fontSize = fs, color = foreground, maxLines = 1, modifier = Modifier.clearAndSetSemantics {})
+    }
+}
+
+/** Эмодзи стоят на углах флага и выступают наружу, не закрывая artwork.
+ *  Никакой квадратной подложки: только значок и его контрастная обводка. */
 @Composable private fun BoxScope.EmojiExtras(extras: List<String>, size: Dp) {
     if (extras.isEmpty()) return
     val (outline, foreground) = contrastBadgeColors()
     val density = androidx.compose.ui.platform.LocalDensity.current
     val fs = with(density) { (size * .34f).toSp() }
-    val stroke = with(density) { (size * .045f).toPx() }.coerceAtLeast(2.2f)
+    val badgeSize = size * .46f
+    val half = badgeSize / 2
+    val outward = badgeSize * .35f
     Box(Modifier.matchParentSize()) {
         extras.take(4).forEachIndexed { i, e ->
             val al = when (i) { 0 -> Alignment.BottomEnd; 1 -> Alignment.TopEnd; 2 -> Alignment.BottomStart; else -> Alignment.TopStart }
-            val dx = if (i == 1 || i == 3) size * .04f else -(size * .04f)
-            val dy = if (i == 0 || i == 2) -(size * .04f) else size * .04f
+            val dx = if (i == 1 || i == 3) half + outward else -(half + outward)
+            val dy = if (i == 0 || i == 2) half + outward else -(half + outward)
             Box(
-                Modifier.align(al).offset(dx, dy)
+                Modifier.align(al).offset(dx, dy).size(badgeSize)
                     .graphicsLayer { rotationZ = if (i % 2 == 0) 14f else -14f }
                     .clearAndSetSemantics { contentDescription = "Эмодзи $e" },
                 Alignment.Center,
             ) {
-                Text(
-                    e, fontSize = fs,
-                    style = TextStyle(
-                        color = outline,
-                        drawStyle = androidx.compose.ui.graphics.drawscope.Stroke(
-                            width = stroke, cap = StrokeCap.Round, join = StrokeJoin.Round,
-                        ),
-                    ),
-                    modifier = Modifier.clearAndSetSemantics {},
-                )
-                Text(e, fontSize = fs, color = foreground, modifier = Modifier.clearAndSetSemantics {})
+                StrokedEmoji(e, fs, outline, foreground)
             }
         }
     }
