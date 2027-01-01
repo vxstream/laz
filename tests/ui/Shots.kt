@@ -105,7 +105,7 @@ class Shots {
         }
         shot("home-off"); shot("home-on", st = on); shot("home-dark", S { copy(dark = 2, theme = "bilberry") }, on); shot("home-connecting", S { copy(theme = "grass") }, VpnState(Phase.Connecting)); shot("home-failed", S { copy(theme = "ice") }, VpnState(Phase.Failed, note = "Амстердам: не отвечает", warn = true))
         shot("home-empty", data.copy(groups = data.groups.take(1), servers = emptyList(), selected = ""), p = emptyMap())
-        val previewData = data.copy(groups = listOf(data.groups[1].copy(total = 0, expire = 0, upload = 0, download = 0, announce = "")), servers = listOf(data.servers[0]), selected = data.servers[0].id)
+        val previewData = data.copy(groups = listOf(data.groups[1].copy(total = 0, expire = 0, upload = 0, download = 0, announce = "")), servers = listOf(data.servers[0].copy(name = "🇳🇱 Амстердам 🚀✨🤖🛡️")), selected = data.servers[0].id)
         shot("servers", previewData.copy(settings = previewData.settings.copy(tourDone = true, dark = 2)), tab = 1); shot("servers-dark", S { copy(dark = 2, theme = "sea", sort = 1) }, tab = 1, scroll = 500f); shot("servers-empty", data.copy(groups = data.groups.take(1), servers = emptyList()), tab = 1)
         shot("y-reveal", tab = 2, page = Page.Look, ms = 1200, tail = 0) { a -> val v = a.window.decorView; val t = android.os.SystemClock.uptimeMillis(); val l = shadowOf(Looper.getMainLooper()); for (k in 0..1) { v.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + k * 32, k, v.width * .37f, v.height * .34f, 0)); l.idleFor(Duration.ofMillis(16)) }; Thread.sleep(700); repeat(22) { l.idleFor(Duration.ofMillis(16)); frame() } }
         shot("y-manual", tab = 1) { a -> tap(a, .92f, .87f, then = 1500); tap(a, .8f, .8f, then = 1500) }

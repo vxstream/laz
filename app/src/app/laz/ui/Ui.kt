@@ -110,8 +110,8 @@ internal fun contrastBadgeColors(): Pair<Color, Color> = if (LocalDark.current) 
  *  где платформенный DrawStyle.Stroke для цветного шрифта игнорируется. */
 @Composable private fun StrokedEmoji(e: String, fs: TextUnit, outline: Color, foreground: Color) {
     val outlineLayer = Modifier.graphicsLayer {
-        scaleX = 1.35f
-        scaleY = 1.35f
+        scaleX = 1.22f
+        scaleY = 1.22f
         colorFilter = ColorFilter.tint(outline, BlendMode.SrcIn)
     }.clearAndSetSemantics {}
     Box(Modifier, Alignment.Center) {
@@ -120,7 +120,7 @@ internal fun contrastBadgeColors(): Pair<Color, Color> = if (LocalDark.current) 
     }
 }
 
-/** Эмодзи стоят на углах флага и выступают наружу, не закрывая artwork.
+/** Центры эмодзи — на углах флага; половина значка выступает наружу.
  *  Никакой квадратной подложки: только значок и его контрастная обводка. */
 @Composable private fun BoxScope.EmojiExtras(extras: List<String>, size: Dp) {
     if (extras.isEmpty()) return
@@ -132,7 +132,7 @@ internal fun contrastBadgeColors(): Pair<Color, Color> = if (LocalDark.current) 
     Box(Modifier.matchParentSize()) {
         extras.take(4).forEachIndexed { i, e ->
             val al = when (i) { 0 -> Alignment.BottomEnd; 1 -> Alignment.TopEnd; 2 -> Alignment.BottomStart; else -> Alignment.TopStart }
-            val dx = if (i == 1 || i == 3) half else -half
+            val dx = if (i == 0 || i == 1) half else -half
             val dy = if (i == 0 || i == 2) half else -half
             Box(
                 Modifier.align(al).offset(dx, dy).size(badgeSize)

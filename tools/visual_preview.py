@@ -70,5 +70,5 @@ def crop_png(image, crop, width, height):
     return base64.b64encode(png).decode()
 
 phone = read_png('/var/tmp/w/rob/out/servers.png')
-print('EMOJI_B64=' + crop_png(phone, (20, 280, 240, 480), 64, 58))
+print('EMOJI_B64=' + crop_png(phone, (0, 250, 300, 520), 80, 72))
 print('PROVIDER_B64=' + crop_png(phone, (450, 80, phone[0], 280), 64, 34))
