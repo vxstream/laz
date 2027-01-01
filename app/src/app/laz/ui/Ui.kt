@@ -116,7 +116,7 @@ internal fun contrastBadgeColors(): Pair<Color, Color> = if (LocalDark.current) 
         drawStyle = Stroke(width = strokeWidth, join = StrokeJoin.Round),
     )
     val fill = TextStyle.Default.copy(fontSize = fs, color = foreground, drawStyle = Fill)
-    Box(Alignment.Center) {
+    Box(Modifier, Alignment.Center) {
         Text(e, style = style, maxLines = 1, modifier = Modifier.clearAndSetSemantics {})
         Text(e, style = fill, maxLines = 1, modifier = Modifier.clearAndSetSemantics {})
     }
