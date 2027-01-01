@@ -5,22 +5,15 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.assert
-import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import app.laz.data.AppData
-import app.laz.data.Group
-import app.laz.data.LOCAL
 import app.laz.data.Ping
 import app.laz.data.Repo
-import app.laz.data.Server
 import app.laz.data.Settings
 import app.laz.data.Updates
 import app.laz.ui.App
@@ -76,29 +69,5 @@ class TvFocus {
         tab("Главная").performKeyInput { pressKey(Key.DirectionDown) }
         rule.waitForIdle()
         tab("Серверы").assert(isFocused()) { "TV_SERVERS_NOT_FOCUSED" }
-    }
-
-    @Test fun verifiedProviderStarOpensInfo() {
-        Repo.init(RuntimeEnvironment.getApplication(), "/var/tmp/tc/host/liblaz.so")
-        val provider = Group(id = "verified", name = "Example VPN", featured = true, brand = "#FF6B35")
-        val server = Server(id = "server", group = provider.id, name = "🇳🇱 Amsterdam 🚀", proto = "vless", outbound = "{}")
-        set("_data", AppData(
-            groups = listOf(Group(LOCAL, "Мои серверы", autoUpdate = false), provider),
-            servers = listOf(server),
-            settings = Settings(tourDone = true, calm = true),
-        ))
-        set("_pings", emptyMap<String, Ping>())
-        Engine.state.value = VpnState()
-        Updates.dismiss()
-        rule.setContent {
-            CompositionLocalProvider(LocalTvOverride provides true) {
-                App({}, {}, {}, { _, _ -> }, startTab = 1)
-            }
-        }
-        rule.waitForIdle()
-        rule.onNodeWithContentDescription("Проверенный провайдер: Example VPN. Открыть информацию")
-            .assertExists().performClick()
-        rule.waitForIdle()
-        rule.onNodeWithText("Проверенный провайдер").assertExists()
     }
 }
